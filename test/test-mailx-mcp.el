@@ -59,6 +59,23 @@
                              [(:subject "Hello" :from "nil" :message_id "id" :maildir nil)])))))
       (delete-directory root t))))
 
+(ert-deftest test-mailx-mcp-list-messages-delegates-query ()
+  (let ((root (make-temp-file "mailx-mcp-test-" t)))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name ".mu" root))
+          (let ((mailx-mcp-allowed-roots (list root))
+                (mailx-unclassified-query "tag:missing"))
+            (cl-letf (((symbol-function 'mailx--mu-find)
+                       (lambda (actual-root query limit)
+                         (should (equal actual-root (file-name-as-directory (file-truename root))))
+                         (should (equal query "tag:missing"))
+                         (should (= limit 3))
+                         '((:subject "Hello" :message-id "id")))))
+              (should (equal (mailx-mcp--list-messages root 3)
+                             [(:subject "Hello" :from "nil" :message_id "id" :maildir nil)])))))
+      (delete-directory root t))))
+
 (ert-deftest test-mailx-mcp-errors-are-not-empty-results ()
   (let ((root (make-temp-file "mailx-mcp-test-" t)))
     (unwind-protect

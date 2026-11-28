@@ -73,35 +73,13 @@ rule is also exported to delivery-time configuration."
     (error "A nonempty unclassified query must be configured"))
   (unless (and (integerp limit) (<= 1 limit 100))
     (error "Limit must be between 1 and 100"))
-  (let ((stderr-file (make-temp-file "mailx-mcp-mu-"))
-         (process-environment (cons "LC_ALL=C" process-environment)))
-    (unwind-protect
-        (with-temp-buffer
-          (let ((status (process-file "mu" nil (list (current-buffer) stderr-file) nil "find"
-                                      (concat "--muhome=" (expand-file-name ".mu" root))
-                                      "--format=sexp" (format "--maxnum=%d" limit)
-                                      mailx-unclassified-query))
-                (messages nil))
-            (unless (zerop status)
-              (let ((diagnostic (with-temp-buffer
-                                  (insert-file-contents stderr-file)
-                                  (string-trim (buffer-string)))))
-                (unless (and (equal status 2) (= (buffer-size) 0)
-                             (equal diagnostic "no matches for search expression"))
-                  (error "mu find failed (%s): %s" status diagnostic)))
-              (erase-buffer))
-            (goto-char (point-min))
-            (while (progn (skip-chars-forward " \t\r\n") (not (eobp)))
-              (let ((message (read (current-buffer))))
-                (unless (and (listp message) (keywordp (car message)))
-                  (error "Unexpected mu message output"))
-                (push (list :subject (map-elt message :subject)
-                            :from (format "%s" (map-elt message :from))
-                            :message_id (map-elt message :message-id)
-                            :maildir (map-elt message :maildir))
-                      messages)))
-            (vconcat (nreverse messages))))
-      (delete-file stderr-file))))
+  (vconcat
+   (seq-map (lambda (message)
+              (list :subject (map-elt message :subject)
+                    :from (format "%s" (map-elt message :from))
+                    :message_id (map-elt message :message-id)
+                    :maildir (map-elt message :maildir)))
+            (mailx--mu-find root mailx-unclassified-query limit))))
 
 (defun mailx-mcp--test-rule (root rule-data)
   "Test candidate RULE-DATA against ROOT's mail database."
