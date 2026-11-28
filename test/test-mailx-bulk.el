@@ -9,6 +9,8 @@
 (require 'cl-lib)
 (require 'mailx-bulk)
 
+(declare-function mailx-mcp--stage-triage-plan "mailx-mcp" (root title items))
+
 (ert-deftest mailx-bulk-resolves-renamed-message-and-rejects-ambiguity ()
   (let* ((root (make-temp-file "mailx-bulk-" t))
          (path (expand-file-name "renamed" root))
