@@ -172,6 +172,8 @@
                 (let ((hitl-plan-current-target target))
                   (apply #'mailx-bulk--promote-rule-apply (hitl-plan-op-args op)))
                 (should (equal '(r1) (seq-map #'mailx-rule-id (mailx-rules-load root t))))
+                (should (file-exists-p (expand-file-name "tools/mailx-generated.procmailrc" root)))
+                (should (file-exists-p (expand-file-name "tools/fdm.conf" root)))
                 (let ((hitl-plan-current-target target))
                   (should-error (apply #'mailx-bulk--promote-rule-apply
                                        (hitl-plan-op-args op))))))))

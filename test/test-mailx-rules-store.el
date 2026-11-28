@@ -183,5 +183,32 @@
                                   (mailx-explain-rules-text root '(:from "nobody@elsewhere")))))
       (delete-directory root t))))
 
+(ert-deftest mailx-rules-add-validates-and-preserves-persisted-rule-on-export-error ()
+  (let ((root (make-temp-file "mailx-add-" t))
+        (rule (make-mailx-rule :id 'new :match '(:from "a@example") :folder "/a")))
+    (unwind-protect
+        (progn
+          (cl-letf (((symbol-function 'mailx-rules-export-all)
+                     (lambda (actual-root)
+                       (should (equal actual-root root))
+                       (should (equal '(new) (seq-map #'mailx-rule-id (mailx-rules-load root t))))
+                       (error "export unavailable"))))
+            (should (equal (mailx-rules-add root rule t)
+                           '(:id new :total-rules 1 :export-error "export unavailable"))))
+          (should-error (mailx-rules-add root rule t))
+          (should-error (mailx-rules-add root (make-mailx-rule :id 'bad :match '(:from "\\(a+\\)+$"))))
+          (should (equal '(new) (seq-map #'mailx-rule-id (mailx-rules-load root t)))))
+      (delete-directory root t))))
+
+(ert-deftest mailx-rules-add-reports-skipped-exports ()
+  (let ((root (make-temp-file "mailx-add-" t)))
+    (unwind-protect
+        (let ((result (mailx-rules-add
+                       root (make-mailx-rule :id 'either :folder "/a"
+                                            :match '(:or (:from "a") (:from "b"))) t)))
+          (should (plist-get result :skipped))
+          (should (= 1 (plist-get result :total-rules))))
+      (delete-directory root t))))
+
 (provide 'test-mailx-rules-store)
 ;;; test-mailx-rules-store.el ends here

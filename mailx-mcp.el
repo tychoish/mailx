@@ -107,34 +107,18 @@ export filters immediately instead."
                  (intern (format "%s" t-val))))
          (tags (map-elt rule-data :tags))
          (rule (make-mailx-rule :id id :match match :folder folder :tier tier :tags tags
-                                :source 'mcp :created (format-time-string "%Y-%m-%d")))
-         (existing (mailx-rules-load root)))
-    (mailx--validate-rule rule)
-    (mailx-check-rule-regexps match)
-    (when (seq-some (lambda (r) (eq (mailx-rule-id r) id)) existing)
-      (error "Rule ID already exists: %s" id))
+                                :source 'mcp :created (format-time-string "%Y-%m-%d"))))
     (if mailx-mcp-direct-rule-writes
-        (progn
-          (mailx-rules-save root (append existing (list rule)))
-          ;; The rule is already persisted; an export problem is reported, not fatal.
-          (let ((export (condition-case err
-                            (mailx-rules-export-all root)
-                          (error (list :error (error-message-string err))))))
-            (append
-             (list :status "ok" :id (symbol-name id) :total_rules (length (mailx-rules-load root)))
-             (when (plist-get export :error)
-               (list :export_error (plist-get export :error)))
-             (when (plist-get export :skipped)
-               (list :skipped (vconcat (seq-map (lambda (pair)
-                                                  (format "%s: %s" (car pair) (cdr pair)))
-                                                (plist-get export :skipped))))))))
-      (mailx-bulk-ensure-domain)
-      (let* ((plan (hitl-plan-create
-                    :domain 'mailx
-                    :description (format "mcp add rule %s" id)
-                    :ops (list (list 'promote-rule rule))
-                    :targets (list (list :root root :kind 'rule :context "rule"
-                                         :subject (format "Add rule %s" id)))))
+        (let ((result (mailx-rules-add root rule t)))
+          (append
+           (list :status "ok" :id (symbol-name id) :total_rules (plist-get result :total-rules))
+           (when (plist-get result :export-error)
+             (list :export_error (plist-get result :export-error)))
+           (when (plist-get result :skipped)
+             (list :skipped (vconcat (seq-map (lambda (pair)
+                                              (format "%s: %s" (car pair) (cdr pair)))
+                                            (plist-get result :skipped)))))))
+      (let* ((plan (mailx-bulk-stage-rule root rule (format "mcp add rule %s" id)))
              (plan-id (hitl-plan-id plan)))
         (list :status "pending_review" :id (symbol-name id) :plan_id plan-id
               :message (format "Rule %s is NOT active: it is staged in plan %s and awaits human review and approval."

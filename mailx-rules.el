@@ -221,6 +221,28 @@ Signal a `user-error' naming FILE, the entry index and rule id on failure."
             (map-delete mailx--rules-cache root))
         (when (file-exists-p tmp) (delete-file tmp))))))
 
+(defun mailx-rules-check-addition (root rule)
+  "Validate a new RULE for ROOT and return the existing rules.
+Reject duplicate IDs and risky regular expressions before any write."
+  (mailx--validate-rule rule)
+  (mailx-check-rule-regexps (mailx-rule-match rule))
+  (let ((rules (mailx-rules-load root)))
+    (when (seq-some (lambda (other) (eq (mailx-rule-id other) (mailx-rule-id rule))) rules)
+      (error "Rule ID already exists: %s" (mailx-rule-id rule)))
+    rules))
+
+(defun mailx-rules-add (root rule &optional export)
+  "Validate and append RULE to ROOT, optionally updating delivery EXPORT.
+Return :id, :total-rules and any :skipped export entries or :export-error.
+An export failure is reported after saving; the rule remains persisted."
+  (let ((rules (append (mailx-rules-check-addition root rule) (list rule))))
+    (mailx-rules-save root rules)
+    (append (list :id (mailx-rule-id rule) :total-rules (length rules))
+            (when export
+              (condition-case err
+                  (list :skipped (plist-get (mailx-rules-export-all root) :skipped))
+                (error (list :export-error (error-message-string err))))))))
+
 (defun mailx--field-strings (value)
   "Extract searchable strings from message field VALUE."
   (cond

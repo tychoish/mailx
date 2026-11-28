@@ -368,10 +368,19 @@ asserted; the reviewer is expected to have stopped other writers."
   "Persist proposed RULE into active root."
   (when-let* ((target (and (boundp 'hitl-plan-current-target) hitl-plan-current-target))
               (root (map-elt target :root)))
-    (let ((rules (mailx-rules-load root)))
-      (when (seq-some (lambda (r) (eq (mailx-rule-id r) (mailx-rule-id rule))) rules)
-        (error "Rule ID already exists: %s" (mailx-rule-id rule)))
-      (mailx-rules-save root (append rules (list rule))))))
+    (let ((result (mailx-rules-add root rule t)))
+      (when-let* ((warning (cond
+                           ((plist-get result :export-error)
+                            (format "Rule %s saved, but export failed: %s"
+                                    (mailx-rule-id rule) (plist-get result :export-error)))
+                           ((plist-get result :skipped)
+                            (format "Rule %s saved; delivery export skipped: %S"
+                                    (mailx-rule-id rule) (plist-get result :skipped))))))
+        (when hitl-plan-current-step
+          (setf (hitl-plan-step-note hitl-plan-current-step)
+                (string-join (delq nil (list (hitl-plan-step-note hitl-plan-current-step) warning)) "\n")))
+        (message "%s" warning))
+      result)))
 
 (defun mailx-bulk--register-ops ()
   "Register bulk triage operations under the `mailx' domain."
@@ -416,7 +425,7 @@ asserted; the reviewer is expected to have stopped other writers."
   (hitl-plan-register-op 'mailx 'promote-rule
     :key ?p :label "Promote rule"
     :apply #'mailx-bulk--promote-rule-apply
-    :describe (lambda (r) (format "Promote rule %s" (mailx-rule-id r)))))
+    :describe (lambda (r) (format "Promote rule %s and export delivery filters" (mailx-rule-id r)))))
 
 ;;;###autoload
 (defun mailx-bulk-setup ()
@@ -438,6 +447,17 @@ asserted; the reviewer is expected to have stopped other writers."
 Call before creating a plan; nothing else registers the domain."
   (unless (hitl-plan-get-domain 'mailx)
     (mailx-bulk-setup)))
+
+(defun mailx-bulk-stage-rule (root rule &optional title)
+  "Stage validated RULE for human approval under ROOT, described by TITLE.
+Return the plan without activating the rule or exporting delivery filters."
+  (mailx-rules-check-addition root rule)
+  (mailx-bulk-ensure-domain)
+  (hitl-plan-create
+   :domain 'mailx :description (or title (format "Add rule %s" (mailx-rule-id rule)))
+   :ops (list (list 'promote-rule rule))
+   :targets (list (list :root root :kind 'rule :context "rule"
+                        :subject (format "Add rule %s" (mailx-rule-id rule))))))
 
 ;;;###autoload
 (defun mailx-bulk-stage-current-view (&optional title)

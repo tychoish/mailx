@@ -241,5 +241,30 @@
   (mailx-bulk-setup)
   (should (hitl-plan-domain-unresolved-message (hitl-plan-get-domain 'mailx))))
 
+(ert-deftest mailx-bulk-rule-export-warning-survives-step-execution ()
+  (let ((root (make-temp-file "mailx-export-plan-" t))
+        (dir (make-temp-file "mailx-export-plans-" t)))
+    (unwind-protect
+        (progn
+          (mailx-bulk-setup)
+          (cl-letf (((symbol-function 'mailx-bulk-plan-directory) (lambda () dir)))
+            (dolist (failure '(nil t))
+              (let* ((rule (make-mailx-rule :id (if failure 'failed 'skipped)
+                                           :folder "/a" :match '(:from "a@example")))
+                     (plan (mailx-bulk-stage-rule root rule))
+                     (step (car (hitl-plan-steps plan))))
+                (cl-letf (((symbol-function 'mailx-rules-export-all)
+                           (lambda (_root)
+                             (if failure
+                                 (error "export unavailable")
+                               '(:skipped ((skipped . "procmail unsupported")))))))
+                  (should (eq 'done (hitl-plan-run-step plan step (hitl-plan-step-op step)))))
+                (let ((loaded (hitl-plan-load (hitl-plan-id plan) dir)))
+                  (should (string-match-p
+                           (if failure "export unavailable" "procmail unsupported")
+                           (hitl-plan-step-note (car (hitl-plan-steps loaded))))))))))
+      (delete-directory root t)
+      (delete-directory dir t))))
+
 (provide 'test-mailx-bulk)
 ;;; test-mailx-bulk.el ends here

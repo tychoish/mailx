@@ -361,15 +361,11 @@ since the first matching rule wins and the new one is appended last."
                       :folder (map-elt entry :folder)
                       :tags (map-elt entry :tags))
                 scope))
-         (existing (mailx-rules-load root))
+         (existing (condition-case err
+                       (mailx-rules-check-addition root rule)
+                     (error (user-error "Cannot save rule %s: %s" (mailx-rule-id rule)
+                                        (error-message-string err)))))
          (shadow (mailx-classify-by-rules (map-elt entry :message) existing)))
-    (when (seq-some (lambda (other) (eq (mailx-rule-id other) (mailx-rule-id rule)))
-                    existing)
-      (user-error "Rule ID already exists: %s" (mailx-rule-id rule)))
-    (condition-case err
-        (mailx--validate-rule rule)
-      (error (user-error "Cannot save rule %s: %s" (mailx-rule-id rule)
-                         (error-message-string err))))
     (let ((preview (mailx-test-rule root rule)))
       (when (yes-or-no-p
              (format "Rule %s matches %d messages%s%s; save? "
@@ -382,7 +378,7 @@ since the first matching rule wins and the new one is appended last."
                          (format ", but is shadowed by rule %s for this message"
                                  (mailx-rule-id shadow))
                        "")))
-        (mailx-rules-save root (append existing (list rule)))
+        (mailx-rules-add root rule)
         rule))))
 
 (defun mailx-review-promote (&optional scope)

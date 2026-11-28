@@ -213,6 +213,8 @@ Emacs cannot interrupt a regexp match, so a pattern with a quantified group that
 
 Rules also drive delivery-time filters.  ~mailx-rules-export-all~ writes ~tools/mailx-generated.procmailrc~ and ~tools/fdm.conf~ beside the rules file; do not edit those by hand.  Conditions a delivery agent cannot evaluate (~:maildir~, ~:tag~, and ~:or~ for procmail) are skipped for that target and reported under ~:skipped~ in the result.  In the review buffer, ~r~ promotes the entry at point to a new rule (see above), which is appended after existing rules and therefore never shadows them, but may itself be shadowed.
 
+~mailx-rules-add~ shares validation, duplicate detection and persistence across interfaces. Its optional export argument also updates delivery filters; export failures leave the saved rule intact and are returned as ~:export-error~. Approved ~promote-rule~ plans use this operation with export enabled, and record export failures or skipped rules in the step notes. Interactive review promotion keeps its existing save-only behavior.
+
 * API Reference
 :PROPERTIES:
 :CUSTOM_ID: api-reference
