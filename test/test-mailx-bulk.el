@@ -95,7 +95,7 @@
               ((symbol-function 'mailx-bulk-ensure-domain)
                (lambda () (push 'ensure order)))
               ((symbol-function 'hitl-plan-create)
-               (lambda (&rest _) (push 'create order) 'plan)))
+               (lambda (&rest _) (push 'create order) (hitl-plan--make :id "test-plan"))))
       (mailx-mcp--stage-triage-plan "/tmp" "t" '((:message_id "a@b")))
       (should (equal (reverse order) '(ensure create))))))
 
@@ -267,6 +267,33 @@
                            (hitl-plan-step-note (car (hitl-plan-steps loaded))))))))))
       (delete-directory root t)
       (delete-directory dir t))))
+
+(ert-deftest mailx-bulk-stage-plan-retains-targets-for-later-operations ()
+  (let ((dir (make-temp-file "mailx-triage-" t))
+        (targets '((:root "/mail" :message-id "a@b" :subject "A")
+                   (:root "/mail" :message-id "c@d" :subject "B"))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'mailx-bulk-plan-directory) (lambda () dir)))
+          (let* ((plan (mailx-bulk-stage-plan targets "Review"))
+                 (loaded (hitl-plan-load (hitl-plan-id plan) dir)))
+            (should (eq 'draft (hitl-plan-status loaded)))
+            (should (equal targets (seq-map #'hitl-plan-step-target (hitl-plan-steps loaded))))
+            (should (equal '(review review)
+                           (seq-map (lambda (step) (hitl-plan-op-name (hitl-plan-step-op step)))
+                                    (hitl-plan-steps loaded))))
+            (hitl-plan-add-op loaded '(mark-read))
+            (should (= 4 (length (hitl-plan-steps loaded))))
+            (should (equal targets (seq-map #'hitl-plan-step-target
+                                            (last (hitl-plan-steps loaded) 2))))))
+      (delete-directory dir t))))
+
+(ert-deftest mailx-bulk-stage-plan-validates-before-registering-or-creating ()
+  (cl-letf (((symbol-function 'mailx-bulk-ensure-domain)
+             (lambda () (error "must not register")))
+            ((symbol-function 'hitl-plan-create)
+             (lambda (&rest _) (error "must not create"))))
+    (dolist (targets '(nil ((:root "/mail")) ((:root "/mail" :message-id "x OR y"))))
+      (should-error (mailx-bulk-stage-plan targets) :type 'user-error))))
 
 (provide 'test-mailx-bulk)
 ;;; test-mailx-bulk.el ends here

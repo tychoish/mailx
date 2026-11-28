@@ -129,7 +129,6 @@ export filters immediately instead."
   (setq root (mailx-mcp--root root))
   (unless (and (listp items) items)
     (error "Items must be a non-empty list of targets"))
-  (mailx-bulk-ensure-domain)
   (let* ((targets (seq-map (lambda (item)
                              (list :root root
                                    :message-id (map-elt item :message_id)
@@ -137,10 +136,8 @@ export filters immediately instead."
                                    :subject (map-elt item :subject)
                                    :path (map-elt item :path)))
                            items))
-         (plan (hitl-plan-create :domain 'mailx
-                                 :description (or title "mcp-mailx-triage")
-                                 :targets targets)))
-    (list :status "ok" :plan_id (format "%s" plan))))
+         (plan (mailx-bulk-stage-plan targets (or title "mcp-mailx-triage"))))
+    (list :status "ok" :plan_id (hitl-plan-id plan))))
 
 ;;;###autoload
 (defun mailx-mcp-register ()

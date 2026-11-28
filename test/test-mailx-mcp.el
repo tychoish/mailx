@@ -190,5 +190,20 @@
             (should-error (mailx-mcp--list-messages root 1))))
       (delete-directory root t))))
 
+(ert-deftest test-mailx-mcp-triage-delegates-and-returns-plan-id ()
+  (let (staged)
+    (cl-letf (((symbol-function 'mailx-mcp--root) (lambda (_) "/mail/"))
+              ((symbol-function 'hitl-plan-create)
+               (lambda (&rest _) (error "must delegate staging")))
+              ((symbol-function 'mailx-bulk-stage-plan)
+               (lambda (targets title &optional ops)
+                 (setq staged (list targets title ops))
+                 (hitl-plan--make :id "triage-7"))))
+      (should (equal (mailx-mcp--stage-triage-plan
+                      "/mail" "triage" '((:message_id "a@b" :context "work" :subject "A" :path "old")))
+                     '(:status "ok" :plan_id "triage-7")))
+      (should (equal staged '(((:root "/mail/" :message-id "a@b" :context "work" :subject "A" :path "old"))
+                              "triage" nil))))))
+
 (provide 'test-mailx-mcp)
 ;;; test-mailx-mcp.el ends here

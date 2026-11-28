@@ -147,6 +147,8 @@ Invoke ~M-x mailx-jump-to-tier~ to choose from the five tiers.  Each option disp
 
 From a headers buffer, run ~M-x mailx-bulk-stage-current-view~ to snapshot the visible messages into a reviewable plan.  Inside the review interface, queue actions (~r~ for mark read, ~m~ for refile, ~b~ to block sender and trash) before committing them atomically.
 
+~mailx-bulk-stage-plan~ shares plan creation between the headers UI and MCP. Plans staged without actions contain safe ~review~ steps that retain every target across saves and reloads; adding an operation later uses that snapshot. The MCP ~stage_triage_plan~ tool returns the saved plan's ID.
+
 ** Reviewing Proposed Classifications
 :PROPERTIES:
 :CUSTOM_ID: workflow-review

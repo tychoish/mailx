@@ -384,6 +384,9 @@ asserted; the reviewer is expected to have stopped other writers."
 
 (defun mailx-bulk--register-ops ()
   "Register bulk triage operations under the `mailx' domain."
+  (hitl-plan-register-op 'mailx 'review
+    :key ?i :label "Review target" :apply #'ignore
+    :describe (lambda () "Review target without changing mail"))
   (hitl-plan-register-op 'mailx 'mark-read
     :key ?r :label "Mark read" :queueable t
     :apply #'mailx-bulk--mark-read-apply
@@ -448,16 +451,33 @@ Call before creating a plan; nothing else registers the domain."
   (unless (hitl-plan-get-domain 'mailx)
     (mailx-bulk-setup)))
 
+(defun mailx-bulk-stage-plan (targets &optional title ops)
+  "Stage TARGETS for human review with TITLE and optional OPS.
+Return a draft plan.  Without OPS, safe review steps retain the targets
+so later operations added in the review UI can use the original snapshot."
+  (unless (and (listp targets) targets)
+    (user-error "Targets must be a non-empty list"))
+  (seq-do (lambda (target)
+            (unless (and (stringp (map-elt target :root))
+                         (not (string-empty-p (map-elt target :root)))
+                         (not (file-remote-p (map-elt target :root)))
+                         (or (eq (map-elt target :kind) 'rule)
+                             (mailx-bulk-message-id-valid-p (map-elt target :message-id))))
+              (user-error "Invalid mail target: require a local root and Message-ID")))
+          targets)
+  (mailx-bulk-ensure-domain)
+  (hitl-plan-create :domain 'mailx :description (or title "mailx-triage")
+                    :targets targets :ops (or ops '((review)))))
+
 (defun mailx-bulk-stage-rule (root rule &optional title)
   "Stage validated RULE for human approval under ROOT, described by TITLE.
 Return the plan without activating the rule or exporting delivery filters."
   (mailx-rules-check-addition root rule)
-  (mailx-bulk-ensure-domain)
-  (hitl-plan-create
-   :domain 'mailx :description (or title (format "Add rule %s" (mailx-rule-id rule)))
-   :ops (list (list 'promote-rule rule))
-   :targets (list (list :root root :kind 'rule :context "rule"
-                        :subject (format "Add rule %s" (mailx-rule-id rule))))))
+  (mailx-bulk-stage-plan
+   (list (list :root root :kind 'rule :context "rule"
+               :subject (format "Add rule %s" (mailx-rule-id rule))))
+   (or title (format "Add rule %s" (mailx-rule-id rule)))
+   (list (list 'promote-rule rule))))
 
 ;;;###autoload
 (defun mailx-bulk-stage-current-view (&optional title)
@@ -485,10 +505,7 @@ Return the plan without activating the rule or exporting delivery filters."
     (unless targets
       (user-error "No messages found in current view"))
     (setq targets (nreverse targets))
-    (mailx-bulk-ensure-domain)
-    (let ((plan (hitl-plan-create :domain 'mailx
-                                  :description (or title "mailx-triage")
-                                  :targets targets)))
+    (let ((plan (mailx-bulk-stage-plan targets title)))
       (hitl-plan-review plan))))
 
 ;;;###autoload
@@ -509,11 +526,7 @@ Return the plan without activating the rule or exporting delivery filters."
                 targets))
         (forward-line 1)))
     (when targets
-      (mailx-bulk-ensure-domain)
-      (let ((plan (hitl-plan-create :domain 'mailx
-                                    :description "mailx-mark-read"
-                                    :targets (nreverse targets)
-                                    :ops '((mark-read)))))
+      (let ((plan (mailx-bulk-stage-plan (nreverse targets) "mailx-mark-read" '((mark-read)))))
         (hitl-plan-review plan)))))
 
 (provide 'mailx-bulk)
