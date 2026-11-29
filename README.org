@@ -169,14 +169,16 @@ From a headers buffer, run ~M-x mailx-bulk-stage-current-view~ to snapshot the v
 :CUSTOM_ID: workflow-review
 :END:
 
-Run ~M-x mailx-review~, or pick /review classifications/ from the mu4e actions menu (~a~ in a headers or message view), to classify unclassified mail without changing it.  From a headers buffer, /stage view as plan/ in the same menu runs ~mailx-bulk-stage-current-view~.  Press ~?~ in the review buffer for its keys.  Each proposal appears in a table with its tier, folder, tags and source (a named rule, a heuristic, or ~none~ when no stage could classify the message).  Nothing is moved from this buffer.
+Run ~M-x mailx-review~, or open the mailx transient menu (~X~ in a headers or message view, or ~a~ actions), to classify unclassified mail without changing it.  From a headers buffer, /stage view as plan/ in the same menu runs ~mailx-bulk-stage-current-view~.  Press ~?~ or ~m~ in the review buffer to open ~mailx-review-menu~ for its keys, tier toggles, and options.  Each proposal appears in a table with its tier, folder, tags and source (a named rule, a heuristic, or ~none~ when no stage could classify the message).  Nothing is moved from this buffer.
 
 | Key | Action |
 |---|---|
+| ~?~ / ~m~ | Open ~mailx-review-menu~ (keybindings, quick tier toggles, filters, and options). |
 | ~a~ / ~s~ | Accept / skip the entry at point (or every entry in the region) and move on. |
+| ~u~ / ~d~ | Reset to ~pending~, or choose an outcome (~accepted~, ~skipped~, ~pending~) via ~completing-read~. |
 | ~*~ | Accept every pending entry that already has a tier and folder. |
-| ~t~ / ~f~ / ~l~ | Set the tier, folder or tags of the entry at point (or region). |
-| ~r~ | Save a rule reproducing the entry.  It matches the message's mailing list when it has one, the exact sender address for a domain in ~mailx-freemail-domains~ (gmail.com and similar), else the sender's whole domain; ~C-u r~ lets you choose address, domain or list.  The confirmation shows the match count and, when an earlier rule already matches this message (first match wins), which rule shadows the new one.  Existing rules are never reordered; press ~g~ afterwards to reclassify the other entries. |
+| ~t~ / ~f~ / ~l~ | Set the tier, folder (with ~completing-read~), or tags of the entry at point (or region). |
+| ~c~ | Save a rule reproducing the entry.  It matches the message's mailing list when it has one, the exact sender address for a domain in ~mailx-freemail-domains~ (gmail.com and similar), else the sender's whole domain; ~C-u c~ lets you choose address, domain or list.  The confirmation shows the match count and, when an earlier rule already matches this message (first match wins), which rule shadows the new one.  Existing rules are never reordered; press ~g~ afterwards to reclassify the other entries. |
 | ~x~ | Turn accepted entries into a ~mailx~ hitl plan and open it for review. |
 | ~o~ | Reopen the hitl plan holding the planned entry at point (its id is also messaged when you press ~x~). |
 | ~v~ | View the raw message file. |
@@ -184,7 +186,7 @@ Run ~M-x mailx-review~, or pick /review classifications/ from the mu4e actions m
 
 Exclusive Maildir access is asserted only when the hitl plan is applied, so stop mail delivery and sync clients before applying it.  With a running mu4e server for the root, applying goes through it and keeps the index current; otherwise files are moved directly and applying reminds you to run ~mu4e-update-index~ and press ~g~.  Messages whose files have disappeared (a stale index) are dropped on load, counted in the mode line as ~[N stale]~.
 
-Set ~mailx-sent-query~ to a mu query matching mail you sent.  Batch classification then keeps the correspondent cache fresh (see ~mailx-correspondents-max-age-days~) so mail from people you write to is proposed as ~reply~.  Without it, the cache is not refreshed and the review mode line shows ~[no sent query]~ and a message names the variable; a failed refresh shows ~[correspondents failed]~ with the error.  When the batch hit ~mailx-review-limit~ the mode line shows ~[first N]~: more messages may remain, so raise the limit or press ~g~ after applying.  Oldest mail comes first, since ~mu find~ sorts by date ascending unless told otherwise.
+Set ~mailx-sent-query~ to a mu query matching mail you sent.  Batch classification then keeps the correspondent cache fresh (see ~mailx-correspondents-max-age-days~) so mail from people you write to is proposed as ~reply~.  Without it, the cache is not refreshed and the review mode line shows ~[no sent query]~ and a message names the variable; a failed refresh shows ~[correspondents failed]~ with the error.  When the batch hit ~mailx-review-limit~ the mode line shows ~[newest N]~ (or ~[first N]~ when ~mailx-review-newest-first~ is nil): more messages may remain, so raise the limit or press ~g~ after applying.  Newest mail comes first by default (~--sortfield=date --reverse~).
 
 ** Classification Rules
 :PROPERTIES:
@@ -247,6 +249,11 @@ Rules also drive delivery-time filters.  ~mailx-rules-export-all~ writes ~tools/
 | ~mailx-jump-to-tier~ | Annotated prompt to jump to attention tiers with unread counts. |
 | ~mailx-bulk-stage-current-view~ | Stage visible messages into a Human-in-the-Loop triage plan. |
 | ~mailx-review~ | Review, edit and apply proposed classifications. |
+| ~mailx-review-menu~ | Transient menu for options, tier toggles, and keybindings in the review buffer. |
+| ~mailx-headers-menu~ | Transient menu for ~mu4e-headers-mode~ (~X~). |
+| ~mailx-view-menu~ | Transient menu for ~mu4e-view-mode~ (~X~). |
+| ~mailx-set-tier~ / ~mailx-toggle-tier~ | Assign, toggle, or clear a message's attention tier across views. |
+| ~mailx-views-toggle-tier-display~ | Show or hide the Tier column/header across views. |
 | ~mailx-classify-batch~ | Classify unclassified mail; returns a summary with ~:errors~, ~:unresolved~ and ~:correspondents~. |
 | ~mailx-sent-query~ | Mu query for sent mail, used to refresh the correspondent cache. |
 | ~mailx-rules-find-file~ | Open the current maildir's rules file. |
