@@ -1,4 +1,4 @@
-#+COMMENT: Generated from mailx.org; run make guides to update.
+#+COMMENT: Generated from mailx.org by mailx-docs-build-guides.
 #+title: Classification
 When a message is classified, ~mailx~ tries three stages and stops at the
 first one that gives a tier.

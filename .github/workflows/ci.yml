@@ -27,7 +27,23 @@ jobs:
       - name: Install System Dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends mu4e maildir-utils python3
+          apt-get install -y --no-install-recommends mu4e maildir-utils python3 texinfo install-info
+
+      - name: Build Documentation and Check Generated Guides
+        run: |
+          emacs -Q --batch -l docs/build.el -f mailx-docs-build-guides
+          emacs -Q --batch -l docs/build.el -f mailx-docs-build-info
+          install-info dist/mailx.info dist/dir
+          git diff --exit-code -- docs/
+
+      - name: Upload Info Manual
+        uses: actions/upload-artifact@v4
+        with:
+          name: mailx-info-${{ matrix.emacs_version }}
+          path: |
+            dist/mailx.info
+            dist/dir
+          if-no-files-found: error
 
       - name: Lint Source Code
         uses: tychoish/elisp-ci/lint@main

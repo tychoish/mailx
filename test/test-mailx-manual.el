@@ -85,13 +85,14 @@
 (ert-deftest mailx-manual-builds-with-makeinfo ()
   (skip-unless (executable-find "makeinfo"))
   (let* ((dir (make-temp-file "mailx-manual-" t))
-         (texi (expand-file-name "mailx.texi" dir))
-         (info (expand-file-name "mailx.info" dir)))
+         (mailx-docs-directory (expand-file-name "docs/" dir))
+         (info (expand-file-name "dist/mailx.info" dir)))
     (unwind-protect
         (progn
-          (write-region (test-mailx-manual--texinfo) nil texi nil 'silent)
-          (should (zerop (call-process "makeinfo" nil nil nil
-                                       "--no-split" "-o" info texi)))
+          (make-directory mailx-docs-directory t)
+          (copy-file test-mailx-manual--file
+                     (expand-file-name "mailx.org" mailx-docs-directory))
+          (should (equal (mailx-docs-build-info) info))
           (should (file-exists-p info)))
       (delete-directory dir t))))
 

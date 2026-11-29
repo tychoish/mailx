@@ -1,4 +1,4 @@
-#+COMMENT: Generated from mailx.org; run make guides to update.
+#+COMMENT: Generated from mailx.org by mailx-docs-build-guides.
 #+title: Attention Views and Tiers
 * Bookmarks and Jumping
 

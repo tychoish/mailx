@@ -1,4 +1,4 @@
-#+COMMENT: Generated from mailx.org; run make guides to update.
+#+COMMENT: Generated from mailx.org by mailx-docs-build-guides.
 #+title: Review Buffer
 ~M-x mailx-review~ classifies unclassified mail without changing it and lists
 one proposal per line.  You can also open it from the mu4e actions menu or from

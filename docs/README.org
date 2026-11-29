@@ -21,5 +21,60 @@ Read [[file:mailx.org][the complete manual]] here or in Emacs with ~C-h i d m ma
 after installing the Info manual.  The transient menus also link to its nodes.
 
 The guides are generated from the manual's chapters and committed for GitHub
-readers.  Edit [[file:mailx.org][mailx.org]], then regenerate the guides with ~make guides~.
+readers.  Edit [[file:mailx.org][mailx.org]], then regenerate the guides with
+~mailx-docs-build-guides~ from [[file:build.el][build.el]], as shown below.
 The manual stays self-contained so package builders need only that source file.
+
+* Building and Installing
+:PROPERTIES:
+:CUSTOM_ID: building
+:END:
+
+Install Emacs 29.1 or later and GNU Texinfo (~makeinfo~ and ~install-info~).
+On Debian and Ubuntu the documentation tools are provided by ~texinfo~ and
+~install-info~.
+
+From the repository root:
+
+#+begin_src sh
+emacs -Q --batch -l docs/build.el -f mailx-docs-build-guides
+emacs -Q --batch -l docs/build.el -f mailx-docs-build-info
+install-info dist/mailx.info dist/dir
+#+end_src
+
+These commands regenerate the six GitHub guides and create ~dist/mailx.texi~,
+~dist/mailx.info~ and ~dist/dir~.  Generated guides stay committed so GitHub can
+render them; Info and Texinfo build outputs are ignored by Git.
+You can also load [[file:build.el][build.el]] in Emacs and evaluate
+~(mailx-docs-build-guides)~ and ~(mailx-docs-build-info)~.
+
+For a local preview, evaluate this in Emacs from the checkout:
+
+#+begin_src emacs-lisp
+(info (expand-file-name "dist/mailx.info" "/path/to/mailx/"))
+#+end_src
+
+To install the manual under your home directory:
+
+#+begin_src sh
+install -d "$HOME/.local/share/info"
+install -m 644 dist/mailx.info "$HOME/.local/share/info/mailx.info"
+install-info "$HOME/.local/share/info/mailx.info" "$HOME/.local/share/info/dir"
+#+end_src
+
+Add that directory to your Emacs configuration:
+
+#+begin_src emacs-lisp
+(add-to-list 'Info-directory-list (expand-file-name "~/.local/share/info"))
+#+end_src
+
+Then use ~C-h i d m mailx RET~, or press ~?~ in a mailx transient menu.
+
+ELPAish's ~:info-files "docs/mailx.org"~ recipe exports the same self-contained
+manual and bundles its Info files for package installation.  It does not need
+to export the generated GitHub guides.
+
+CI regenerates the guides and fails if they differ from the committed copies.
+It also builds Info on both supported Emacs versions and uploads the manual
+and ~dir~ index as workflow artifacts.  The ERT suite verifies that the manual
+exports and that every Info node referenced by the transient menus exists.

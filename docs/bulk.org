@@ -1,4 +1,4 @@
-#+COMMENT: Generated from mailx.org; run make guides to update.
+#+COMMENT: Generated from mailx.org by mailx-docs-build-guides.
 #+title: Bulk Triage
 From a headers buffer, ~mailx-bulk-stage-current-view~ turns every visible message
 into a plan.  ~mailx-bulk-mark-view-read~ stages a mark-read plan for the view.

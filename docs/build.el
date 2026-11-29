@@ -6,6 +6,7 @@
 ;;; Code:
 
 (require 'ox-org)
+(require 'ox-texinfo)
 (require 'seq)
 
 (defconst mailx-docs-directory
@@ -52,11 +53,22 @@
          (let ((text (org-export-as 'org t nil nil
                                     '(:with-toc nil :with-author nil :with-date nil))))
            (with-temp-file (expand-file-name (cdr guide) mailx-docs-directory)
-             (insert "#+COMMENT: Generated from mailx.org; run make guides to update.\n")
+             (insert "#+COMMENT: Generated from mailx.org by mailx-docs-build-guides.\n")
              (insert text)
              (insert "\nRead the [[file:mailx.org][complete manual]] or browse the "
                      "[[file:README.org][documentation index]].\n"))))
        mailx-docs-guides))))
+
+(defun mailx-docs-build-info ()
+  "Export the manual to Texinfo and compile it to Info under dist/."
+  (let ((org-export-use-babel nil)
+        (default-directory (expand-file-name "../dist/" mailx-docs-directory)))
+    (make-directory default-directory t)
+    (with-temp-buffer
+      (insert-file-contents (expand-file-name "mailx.org" mailx-docs-directory))
+      (org-mode)
+      (org-texinfo-compile
+       (org-export-to-file 'texinfo (expand-file-name "mailx.texi"))))))
 
 (provide 'mailx-docs-build)
 ;;; build.el ends here

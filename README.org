@@ -130,9 +130,9 @@ toggles and the transient menus.  It is exported to Info from that file, so
 once the package is installed with its Info manual read it with ~C-h i d m
 mailx RET~.  Press ~?~ in a ~mailx~ transient menu for help that points at it.
 
-To build it by hand, export the Org file to Texinfo with ~org-texinfo-export-to-texinfo~
-and run ~makeinfo~ on the result.  ELPAish builds it for you when the recipe
-sets ~:info-files "docs/mailx.org"~.
+The [[file:docs/README.org::#building][build and installation instructions]] describe the Emacs commands that
+regenerate the GitHub guides and build ~dist/mailx.info~ and its directory entry.
+ELPAish builds the manual when its recipe sets ~:info-files "docs/mailx.org"~.
 
 * Workflows & Examples
 :PROPERTIES:
