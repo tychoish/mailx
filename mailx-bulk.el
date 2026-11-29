@@ -24,6 +24,7 @@
 (require 'subr-x)
 
 (declare-function hitl-plan-review "hitl-plan-ui" (plan-or-id &optional display))
+(declare-function mailx-views-read-tier "mailx-views" (&optional allow-clear))
 
 (defgroup mailx-bulk nil
   "Bulk triage operations and HITL plan integration for mailx."
@@ -393,22 +394,28 @@ asserted; the reviewer is expected to have stopped other writers."
     :describe (lambda () "Mark read"))
   (hitl-plan-register-op 'mailx 'refile
     :key ?m :label "Refile"
-    :read-args (lambda () (list (mailx-bulk-check-folder
-                                 (read-string "Destination folder: " (if (boundp 'mailx-archive-folder) mailx-archive-folder "/archive")))))
+    :read-args (lambda ()
+                 (list (mailx-bulk-check-folder
+                        (mailx-read-folder
+                         "Destination folder" (mailx-current-maildir)
+                         (if (boundp 'mailx-archive-folder) mailx-archive-folder "/archive")))))
     :apply #'mailx-bulk--refile-apply
     :describe (lambda (f) (format "Refile to %s" f)))
   (hitl-plan-register-op 'mailx 'tag
     :key ?t :label "Tag"
-    :read-args (lambda () (list (intern (read-string "Tier: " "read"))
+    :read-args (lambda () (list (mailx-views-read-tier)
                                 (split-string (read-string "Tags: ") " " t)))
     :apply #'mailx-bulk--tag-apply
     :describe (lambda (tier tags) (format "Tag %s [%s]" tier (string-join tags ", "))))
   (hitl-plan-register-op 'mailx 'classify
     :key ?c :label "Classify"
-    :read-args (lambda () (list (intern (read-string "Tier: " "read"))
-                                (split-string (read-string "Tags: ") " " t)
-                                (read-string "Destination folder: "
-                                             (if (boundp 'mailx-archive-folder) mailx-archive-folder "/archive"))))
+    :read-args (lambda ()
+                 (list (mailx-views-read-tier)
+                       (split-string (read-string "Tags: ") " " t)
+                       (mailx-bulk-check-folder
+                        (mailx-read-folder
+                         "Destination folder" (mailx-current-maildir)
+                         (if (boundp 'mailx-archive-folder) mailx-archive-folder "/archive")))))
     :apply #'mailx-bulk--classify-apply
     :describe (lambda (tier tags folder)
                 (format "Classify %s [%s] -> %s" tier (string-join tags ", ") folder)))
