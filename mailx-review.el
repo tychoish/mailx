@@ -22,6 +22,7 @@
 (require 'seq)
 (require 'subr-x)
 (require 'tabulated-list)
+(require 'transient)
 (require 'mailx)
 (require 'mailx-classify)
 (require 'mailx-rules)
@@ -501,6 +502,20 @@ SCOPE: address, domain or list."
       (user-error "File is gone and the mu index may be stale; %s" mailx-review--stale-hint))
     (view-file-other-window path)))
 
+(defun mailx-review-promote-choose-scope ()
+  "Save a rule reproducing the entry at point, choosing the match scope."
+  (interactive)
+  (let ((current-prefix-arg '(4)))
+    (call-interactively #'mailx-review-promote)))
+
+(defun mailx-review-set-limit (limit)
+  "Set `mailx-review-limit' to LIMIT and reclassify the review buffer."
+  (interactive (list (read-number "Review batch limit: " mailx-review-limit)))
+  (unless (and (integerp limit) (> limit 0))
+    (user-error "Review limit must be a positive integer"))
+  (setq mailx-review-limit limit)
+  (mailx-review--revert))
+
 (defun mailx-review-toggle-newest-first ()
   "Toggle newest-first ordering and reclassify the review buffer."
   (interactive)
@@ -522,6 +537,58 @@ SCOPE: address, domain or list."
   (setq mailx-review--tier-filter tier)
   (mailx-review--render))
 
+;;;###autoload
+(transient-define-prefix mailx-review-menu ()
+  "Transient menu for options and keybindings in `mailx-review-mode'."
+  :info-manual "(mailx)Review Buffer"
+  [["Decisions"
+    ("a" "Accept" mailx-review-accept)
+    ("s" "Skip" mailx-review-skip)
+    ("u" "Reset to pending" mailx-review-unmark)
+    ("d" "Choose outcome..." mailx-review-set-outcome)
+    ("*" "Accept all ready" mailx-review-accept-all)]
+   ["Edit Proposal"
+    ("t" "Set tier..." mailx-review-set-tier)
+    ("f" "Set folder..." mailx-review-set-folder)
+    ("l" "Set tags..." mailx-review-set-tags)
+    ("0" "Cycle tier" mailx-cycle-tier)]
+   ["Quick Tier Toggle"
+    ("1" "reply" mailx-toggle-tier-reply)
+    ("2" "read" mailx-toggle-tier-read)
+    ("3" "cursory" mailx-toggle-tier-cursory)
+    ("4" "bulk" mailx-toggle-tier-bulk)
+    ("5" "junk" mailx-toggle-tier-junk)]]
+  [["Plan & Rules"
+    ("x" "Apply accepted (plan)" mailx-review-apply)
+    ("o" "Reopen plan" mailx-review-reopen-plan)
+    ("c" "Promote to rule" mailx-review-promote)
+    ("C" "Promote (choose scope)..." mailx-review-promote-choose-scope)
+    ("R" "Open rules file" mailx-rules-find-file)]
+   ["View & Options"
+    ("v" "View raw message" mailx-review-view)
+    ("T" mailx-views-toggle-tier-display
+     :transient t
+     :description (lambda ()
+                    (format "Tier column [%s]"
+                            (if (mailx-views-tier-display-visible-p) "ON" "OFF"))))
+    ("F" mailx-review-filter-tier
+     :transient t
+     :description (lambda ()
+                    (format "Filter tier [%s]"
+                            (or mailx-review--tier-filter "all"))))
+    ("S" mailx-review-toggle-newest-first
+     :transient t
+     :description (lambda ()
+                    (format "Order [%s]"
+                            (if mailx-review-newest-first "newest" "oldest"))))
+    ("N" mailx-review-set-limit
+     :transient t
+     :description (lambda () (format "Limit [%d]" mailx-review-limit)))]
+   ["Help & Refresh"
+    ("g" "Reclassify / refresh" revert-buffer)
+    ("h" "Mode help" describe-mode)
+    ("q" "Quit" quit-window)]])
+
 ;;; Mode
 
 (defvar-keymap mailx-review-mode-map
@@ -540,7 +607,9 @@ SCOPE: address, domain or list."
   "c" #'mailx-review-promote
   "x" #'mailx-review-apply
   "o" #'mailx-review-reopen-plan
-  "v" #'mailx-review-view)
+  "v" #'mailx-review-view
+  "m" #'mailx-review-menu
+  "?" #'mailx-review-menu)
 
 (define-derived-mode mailx-review-mode tabulated-list-mode "Mailx-Review"
   "Major mode for reviewing proposed mail classifications.

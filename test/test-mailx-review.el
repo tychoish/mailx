@@ -144,7 +144,11 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
 (ert-deftest mailx-review-mode-documents-its-keys ()
   (should (string-match-p "mailx-review-accept"
                           (substitute-command-keys (documentation 'mailx-review-mode t))))
-  (should (eq (lookup-key mailx-review-mode-map "?") 'describe-mode)))
+  (should (eq (lookup-key mailx-review-mode-map "?") 'mailx-review-menu))
+  (should (eq (lookup-key mailx-review-mode-map "m") 'mailx-review-menu))
+  (should (eq (lookup-key mailx-review-mode-map "u") 'mailx-review-unmark))
+  (should (eq (lookup-key mailx-review-mode-map "d") 'mailx-review-set-outcome))
+  (should (eq (lookup-key mailx-review-mode-map "h") 'describe-mode)))
 
 (defmacro test-mailx-review--without-files (names &rest body)
   "Run BODY with the canned message files NAMES deleted, then restore them."
@@ -546,6 +550,28 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
     (should (eq (map-elt (car mailx-review--entries) :tier) 'read))
     (mailx-cycle-tier)
     (should (eq (map-elt (car mailx-review--entries) :tier) 'cursory))))
+
+(defun test-mailx-review--transient-keys (prefix)
+  "Collect binding keys defined on transient PREFIX."
+  (let ((keys nil)
+        (stack (list (get prefix 'transient--layout))))
+    (while stack
+      (let ((node (pop stack)))
+        (cond
+         ((vectorp node)
+          (seq-do (lambda (item) (push item stack)) node))
+         ((and (listp node) (eq (car node) 'transient-suffix))
+          (when-let* ((key (plist-get (cdr node) :key)))
+            (push key keys)))
+         ((listp node)
+          (seq-do (lambda (item) (push item stack)) node)))))
+    (nreverse keys)))
+
+(ert-deftest mailx-review-menu-is-a-valid-transient ()
+  (should (get 'mailx-review-menu 'transient--prefix))
+  (let ((keys (test-mailx-review--transient-keys 'mailx-review-menu)))
+    (should (> (length keys) 10))
+    (should (= (length keys) (length (delete-dups (copy-sequence keys)))))))
 
 (ert-deftest mailx-review-accept-and-skip-advance-point ()
   (test-mailx-review--with-buffer
