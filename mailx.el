@@ -18,6 +18,7 @@
 (require 'map)
 (require 'seq)
 (require 'cl-lib)
+(require 'transient)
 (require 'mailx-server)
 (require 'mailx-rules)
 (require 'mailx-views)
@@ -44,6 +45,8 @@
 
 (declare-function mailx-review "mailx-review")
 (declare-function mailx-bulk-stage-current-view "mailx-bulk")
+(declare-function mailx-bulk-mark-view-read "mailx-bulk")
+(declare-function mailx-capture-task "mailx-org")
 (declare-function mailx-org-setup "mailx-org")
 (declare-function mailx-org-teardown "mailx-org")
 (declare-function cmdr-frame-record-home-frame "cmdr-frame")
@@ -82,6 +85,19 @@
   "Separator line between mail headers and body."
   :type 'string
   :group 'mailx)
+
+(defcustom mailx-headers-menu-key "X"
+  "Key bound to `mailx-headers-menu' in `mu4e-headers-mode-map', or nil."
+  :type '(choice (const :tag "Unbound" nil) string)
+  :group 'mailx)
+
+(defcustom mailx-view-menu-key "X"
+  "Key bound to `mailx-view-menu' in `mu4e-view-mode-map', or nil."
+  :type '(choice (const :tag "Unbound" nil) string)
+  :group 'mailx)
+
+(defvar mu4e-headers-mode-map)
+(defvar mu4e-view-mode-map)
 
 (defvar mm-discouraged-alternatives)
 (defvar mml-secure-openpgp-sign-with-sender)
@@ -273,17 +289,35 @@ Ignores the message mu4e passes to actions."
   (interactive)
   (mailx-bulk-stage-current-view))
 
+;;;###autoload
+(defun mailx-headers-menu-from-mu4e (&optional _message)
+  "Open `mailx-headers-menu' from a mu4e headers action.
+Ignores the message mu4e passes to actions."
+  (interactive)
+  (call-interactively #'mailx-headers-menu))
+
+;;;###autoload
+(defun mailx-view-menu-from-mu4e (&optional _message)
+  "Open `mailx-view-menu' from a mu4e view action.
+Ignores the message mu4e passes to actions."
+  (interactive)
+  (call-interactively #'mailx-view-menu))
+
 (defconst mailx--mu4e-headers-actions
   '(("generate refile rule" . mailx-generate-refile-rule)
     ("review classifications" . mailx-review-from-mu4e)
-    ("stage view as plan" . mailx-bulk-stage-from-mu4e)))
+    ("stage view as plan" . mailx-bulk-stage-from-mu4e)
+    ("mailx menu" . mailx-headers-menu-from-mu4e)))
 
 (defconst mailx--mu4e-view-actions
   '(("unsubscribe" . mailx-unsubscribe)
     ("generate refile rule" . mailx-generate-refile-rule)
-    ("review classifications" . mailx-review-from-mu4e)))
+    ("review classifications" . mailx-review-from-mu4e)
+    ("mailx menu" . mailx-view-menu-from-mu4e)))
 
 (defvar mailx-global--mu4e-active nil)
+(defvar mailx-global--saved-headers-key nil)
+(defvar mailx-global--saved-view-key nil)
 
 (defun mailx-global--enable-mu4e ()
   "Apply mailx configuration to mu4e."
@@ -295,7 +329,19 @@ Ignores the message mu4e passes to actions."
               mailx--mu4e-headers-actions))
     (when (boundp 'mu4e-view-actions)
       (seq-do (lambda (action) (add-to-list 'mu4e-view-actions action t))
-              mailx--mu4e-view-actions))))
+              mailx--mu4e-view-actions))
+    (when (and mailx-headers-menu-key (boundp 'mu4e-headers-mode-map)
+               (keymapp mu4e-headers-mode-map))
+      (setq mailx-global--saved-headers-key
+            (cons mailx-headers-menu-key
+                  (keymap-lookup mu4e-headers-mode-map mailx-headers-menu-key)))
+      (keymap-set mu4e-headers-mode-map mailx-headers-menu-key #'mailx-headers-menu))
+    (when (and mailx-view-menu-key (boundp 'mu4e-view-mode-map)
+               (keymapp mu4e-view-mode-map))
+      (setq mailx-global--saved-view-key
+            (cons mailx-view-menu-key
+                  (keymap-lookup mu4e-view-mode-map mailx-view-menu-key)))
+      (keymap-set mu4e-view-mode-map mailx-view-menu-key #'mailx-view-menu))))
 
 (defun mailx-global--disable-mu4e ()
   "Remove mailx configuration from mu4e."
@@ -309,7 +355,23 @@ Ignores the message mu4e passes to actions."
     (when (boundp 'mu4e-view-actions)
       (seq-do (lambda (action)
                 (setq mu4e-view-actions (delete action mu4e-view-actions)))
-              mailx--mu4e-view-actions))))
+              mailx--mu4e-view-actions))
+    (when (and mailx-global--saved-headers-key (boundp 'mu4e-headers-mode-map)
+               (keymapp mu4e-headers-mode-map))
+      (if (cdr mailx-global--saved-headers-key)
+          (keymap-set mu4e-headers-mode-map
+                      (car mailx-global--saved-headers-key)
+                      (cdr mailx-global--saved-headers-key))
+        (keymap-unset mu4e-headers-mode-map (car mailx-global--saved-headers-key) t))
+      (setq mailx-global--saved-headers-key nil))
+    (when (and mailx-global--saved-view-key (boundp 'mu4e-view-mode-map)
+               (keymapp mu4e-view-mode-map))
+      (if (cdr mailx-global--saved-view-key)
+          (keymap-set mu4e-view-mode-map
+                      (car mailx-global--saved-view-key)
+                      (cdr mailx-global--saved-view-key))
+        (keymap-unset mu4e-view-mode-map (car mailx-global--saved-view-key) t))
+      (setq mailx-global--saved-view-key nil))))
 
 (defvar mailx-global--saved-header-separator nil
   "Saved `mu4e--header-separator' value prior to `mailx-global-mode'.")
@@ -666,6 +728,92 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
              (message-signature . t)
              (mail-host-address . ,(replace-regexp-in-string ".*@" "" address))
              (message-sendmail-extra-arguments . ,(list "-a" address))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Transient Menus
+
+(defun mailx--tier-toggle-description (tier)
+  "Return transient label showing whether TIER is active on the current item."
+  (let* ((active (eq (mailx-views--current-tier) tier))
+         (desc (nth 1 (assq tier mailx-views--tiers))))
+    (format "%-7s %s %s"
+            (symbol-name tier)
+            (if active "[*]" "[ ]")
+            (propertize (or desc "") 'face 'transient-inactive-value))))
+
+;;;###autoload
+(transient-define-prefix mailx-headers-menu ()
+  "Transient menu for `mailx' operations in `mu4e-headers-mode'."
+  :info-manual "(mailx)Headers and Message Menus"
+  [["Toggle Tier"
+    ("1" mailx-toggle-tier-reply
+     :description (lambda () (mailx--tier-toggle-description 'reply)))
+    ("2" mailx-toggle-tier-read
+     :description (lambda () (mailx--tier-toggle-description 'read)))
+    ("3" mailx-toggle-tier-cursory
+     :description (lambda () (mailx--tier-toggle-description 'cursory)))
+    ("4" mailx-toggle-tier-bulk
+     :description (lambda () (mailx--tier-toggle-description 'bulk)))
+    ("5" mailx-toggle-tier-junk
+     :description (lambda () (mailx--tier-toggle-description 'junk)))
+    ("t" "Choose tier..." mailx-set-tier)
+    ("0" "Cycle tier" mailx-cycle-tier)
+    ("T" mailx-views-toggle-tier-display
+     :transient t
+     :description (lambda ()
+                    (format "Tier column [%s]"
+                            (if (mailx-views-tier-display-visible-p) "ON" "OFF"))))]
+   ["Views & Accounts"
+    ("j" "Jump to tier..." mailx-jump-to-tier)
+    ("u" "Unclassified view" mailx-jump-unclassified)
+    ("A" "Switch account..." mailx-select-account)]]
+  [["Classify & Rules"
+    ("r" "Review classifications" mailx-review-from-mu4e)
+    ("g" "Generate refile rule..." mailx-generate-refile-rule)
+    ("e" "Explain matching rules" mailx-explain-rules)
+    ("R" "Open rules file" mailx-rules-find-file)]
+   ["Bulk & Org"
+    ("b" "Stage view as plan" mailx-bulk-stage-current-view)
+    ("m" "Stage mark-read plan" mailx-bulk-mark-view-read)
+    ("c" "Capture Org task" mailx-capture-task)]
+   ["Help"
+    ("q" "Quit" transient-quit-one)]])
+
+;;;###autoload
+(transient-define-prefix mailx-view-menu ()
+  "Transient menu for `mailx' operations in `mu4e-view-mode'."
+  :info-manual "(mailx)Headers and Message Menus"
+  [["Toggle Tier"
+    ("1" mailx-toggle-tier-reply
+     :description (lambda () (mailx--tier-toggle-description 'reply)))
+    ("2" mailx-toggle-tier-read
+     :description (lambda () (mailx--tier-toggle-description 'read)))
+    ("3" mailx-toggle-tier-cursory
+     :description (lambda () (mailx--tier-toggle-description 'cursory)))
+    ("4" mailx-toggle-tier-bulk
+     :description (lambda () (mailx--tier-toggle-description 'bulk)))
+    ("5" mailx-toggle-tier-junk
+     :description (lambda () (mailx--tier-toggle-description 'junk)))
+    ("t" "Choose tier..." mailx-set-tier)
+    ("0" "Cycle tier" mailx-cycle-tier)
+    ("T" mailx-views-toggle-tier-display
+     :transient t
+     :description (lambda ()
+                    (format "Tier header [%s]"
+                            (if (mailx-views-tier-display-visible-p) "ON" "OFF"))))]
+   ["Message"
+    ("R" "Reply (ask reply-all)" mailx-compose-reply)
+    ("U" "Unsubscribe" mailx-unsubscribe)
+    ("c" "Capture Org task" mailx-capture-task)]]
+  [["Rules & Review"
+    ("g" "Generate refile rule..." mailx-generate-refile-rule)
+    ("e" "Explain matching rules" mailx-explain-rules)
+    ("r" "Review classifications" mailx-review-from-mu4e)
+    ("f" "Open rules file" mailx-rules-find-file)]
+   ["Views & Help"
+    ("j" "Jump to tier..." mailx-jump-to-tier)
+    ("A" "Switch account..." mailx-select-account)
+    ("q" "Quit" transient-quit-one)]])
 
 (provide 'mailx)
 ;;; mailx.el ends here
