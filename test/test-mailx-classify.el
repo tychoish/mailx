@@ -479,6 +479,26 @@
             (should (equal (buffer-string) "Subject: hi\n\nbody\n"))))
       (delete-directory root t))))
 
+(ert-deftest mailx-folder-candidates-discovers-maildirs-and-rules ()
+  (let ((root (make-temp-file "mailx-folders-" t)))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name ".mu" root))
+          (make-directory (expand-file-name "tools" root))
+          (make-directory (expand-file-name "inbox/cur" root) t)
+          (make-directory (expand-file-name "lists/emacs/cur" root) t)
+          (mailx-rules-save root (list (make-mailx-rule :id 'r1
+                                                        :match '(:subject "x")
+                                                        :folder "/receipts")))
+          (let ((folders (mailx-folder-candidates root '("/custom"))))
+            (should (member "/inbox" folders))
+            (should (member "/lists/emacs" folders))
+            (should (member "/receipts" folders))
+            (should (member "/custom" folders))
+            (should-not (member "/.mu" folders))
+            (should-not (member "/tools" folders))))
+      (delete-directory root t))))
+
 (ert-deftest mailx-classify-batch-sorts-newest-first-by-default ()
   (let* ((root (make-temp-file "mailx-sort-" t))
          (captured nil))

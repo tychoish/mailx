@@ -339,6 +339,71 @@ Without :gptel-backend an unresolved result is nil.  No message is changed."
   "Split an X-Label VALUE into tokens."
   (split-string value "[ \t\r\n,]+" t))
 
+(defvar mailx-folder-history nil
+  "Minibuffer history for `mailx-read-folder'.")
+
+(defvar mailx-archive-folder)
+(defvar mailx-trash-folder)
+(defvar mailx--mu-find-newest-first)
+(declare-function mu4e-get-maildirs "mu4e-folders" ())
+(declare-function mu4e-running-p "mu4e-server" ())
+(declare-function mu4e-root-maildir "mu4e-helpers" ())
+
+(defun mailx-folder-candidates (root &optional extra)
+  "Return sorted list of Maildir folder names under ROOT.
+Collects indexed maildirs from running mu4e, local Maildir directories
+containing `cur' or `tmp', folders from ROOT's rules, configured archive
+and trash folders, and any strings in EXTRA."
+  (let ((folders (copy-sequence extra))
+        (canon (when (and (stringp root) (file-directory-p root))
+                 (file-name-as-directory (file-truename root)))))
+    (when (boundp 'mailx-archive-folder)
+      (push mailx-archive-folder folders))
+    (when (boundp 'mailx-trash-folder)
+      (push mailx-trash-folder folders))
+    (when (and canon (fboundp 'mu4e-running-p) (mu4e-running-p)
+               (fboundp 'mu4e-root-maildir) (fboundp 'mu4e-get-maildirs)
+               (ignore-errors (equal (file-truename (mu4e-root-maildir)) canon)))
+      (setq folders (append (mu4e-get-maildirs) folders)))
+    (when canon
+      (condition-case nil
+          (seq-do (lambda (rule)
+                    (when-let* ((folder (mailx-rule-folder rule)))
+                      (push folder folders)))
+                  (mailx-rules-load canon))
+        (error nil))
+      (let ((stack (list canon)))
+        (while stack
+          (let ((dir (pop stack)))
+            (seq-do
+             (lambda (entry)
+               (let ((name (file-name-nondirectory entry)))
+                 (when (and (file-directory-p entry)
+                            (not (file-symlink-p entry))
+                            (not (member name '("." ".." ".mu" "tools" "cur" "new" "tmp"))))
+                   (when (or (file-directory-p (expand-file-name "cur" entry))
+                             (file-directory-p (expand-file-name "tmp" entry)))
+                     (push (concat "/" (string-remove-suffix
+                                        "/" (file-relative-name entry canon)))
+                           folders))
+                   (push entry stack))))
+             (directory-files dir t nil t))))))
+    (sort (delete-dups
+           (seq-filter (lambda (f) (and (stringp f) (string-prefix-p "/" f)))
+                       folders))
+          #'string-lessp)))
+
+(defun mailx-read-folder (prompt root &optional default extra)
+  "Read a Maildir folder under ROOT using `completing-read'.
+PROMPT is shown in the minibuffer.  DEFAULT is returned on empty input.
+EXTRA supplies additional candidate folder strings."
+  (let* ((candidates (mailx-folder-candidates root (if default (cons default extra) extra)))
+         (clean-prompt (string-remove-suffix ": " prompt))
+         (full-prompt (if (and (stringp default) (not (string-empty-p default)))
+                          (format "%s (default %s): " clean-prompt default)
+                        (format "%s: " clean-prompt))))
+    (completing-read full-prompt candidates nil nil nil 'mailx-folder-history default)))
+
 (defun mailx--stamp-buffer (tier tags)
   "Replace X-Label headers in current unibyte buffer with TIER and TAGS.
 When TIER is nil, remove any existing tier label and retain other tags."
