@@ -11,6 +11,8 @@ concurrency:
 
 jobs:
   test:
+    env:
+      ELISP_CI_DEPENDENCIES: "mcpkit hitl annotated-completing-read org-docsgen"
     runs-on: ubuntu-latest
     container: silex/emacs:${{ matrix.emacs_version }}-ci
     timeout-minutes: 5
@@ -27,14 +29,12 @@ jobs:
       - name: Install System Dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends mu4e maildir-utils python3 texinfo install-info
+          apt-get install -y --no-install-recommends mu4e maildir-utils python3
 
       - name: Build Documentation and Check Generated Guides
-        run: |
-          emacs -Q --batch -l docs/build.el -f mailx-docs-build-guides
-          emacs -Q --batch -l docs/build.el -f mailx-docs-build-info
-          install-info dist/mailx.info dist/dir
-          git diff --exit-code -- docs/
+        uses: tychoish/elisp-ci/docs@main
+        with:
+          source: "docs/mailx.org"
 
       - name: Upload Info Manual
         uses: actions/upload-artifact@v4
@@ -49,19 +49,16 @@ jobs:
         uses: tychoish/elisp-ci/lint@main
         with:
           elpaish: true
-          dependencies: "mcpkit hitl annotated-completing-read"
 
       - name: Run ERT Tests
         uses: tychoish/elisp-ci@main
         with:
           elpaish: true
-          dependencies: "mcpkit hitl annotated-completing-read"
 
       - name: Measure Code Coverage
         uses: tychoish/elisp-ci/coverage@main
         with:
           elpaish: true
-          dependencies: "mcpkit hitl annotated-completing-read"
           report-format: "lcov"
           output-file: "coverage/lcov.info"
 

@@ -34,6 +34,9 @@ with ~C-h i d m mailx RET~, and the ~mailx~ transient menus point their help at
 it.
 
 * Concepts
+:PROPERTIES:
+:EXPORT_FILE_NAME: concepts.org
+:END:
 
 The words below are used throughout the package.
 
@@ -103,6 +106,9 @@ requires /exclusive access/: stop mail delivery and sync tools first, then run
 ~mu4e-update-index~ afterwards.
 
 * Classification
+:PROPERTIES:
+:EXPORT_FILE_NAME: classification.org
+:END:
 
 When a message is classified, ~mailx~ tries three stages and stops at the
 first one that gives a tier.
@@ -187,6 +193,9 @@ boss matches the broad rule and the second rule never runs.
   ~mailx-rules-export-all~.  Do not edit the generated files by hand.
 
 * Review Buffer
+:PROPERTIES:
+:EXPORT_FILE_NAME: review.org
+:END:
 
 ~M-x mailx-review~ classifies unclassified mail without changing it and lists
 one proposal per line.  You can also open it from the mu4e actions menu or from
@@ -289,6 +298,9 @@ press ~g~ to reload.
   remain.
 
 * Attention Views and Tiers
+:PROPERTIES:
+:EXPORT_FILE_NAME: attention.org
+:END:
 
 ** Bookmarks and Jumping
 
@@ -333,6 +345,9 @@ and capturing an Org task; the message menu adds reply, unsubscribe and
 capture.
 
 * Bulk Triage
+:PROPERTIES:
+:EXPORT_FILE_NAME: bulk.org
+:END:
 
 From a headers buffer, ~mailx-bulk-stage-current-view~ turns every visible message
 into a plan.  ~mailx-bulk-mark-view-read~ stages a mark-read plan for the view.
@@ -343,6 +358,9 @@ Folder and tier prompts in these actions use the same completion as the review
 buffer.
 
 * Setup
+:PROPERTIES:
+:EXPORT_FILE_NAME: setup.org
+:END:
 
 Enable the global mode and tell ~mailx~ what you have sent:
 

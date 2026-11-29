@@ -9,6 +9,7 @@
 
 (require 'ert)
 (require 'ox-texinfo)
+(require 'org-docsgen-export)
 (require 'mailx)
 (require 'mailx-review)
 
@@ -17,31 +18,8 @@
                     (file-name-directory (or load-file-name buffer-file-name)))
   "The Org source of the mailx manual.")
 
-(load (expand-file-name "build.el" (file-name-directory test-mailx-manual--file))
-      nil t)
-
 (ert-deftest mailx-manual-guides-match-the-source ()
-  (let ((directory (make-temp-file "mailx-guides-" t))
-        (source-directory (file-name-directory test-mailx-manual--file)))
-    (unwind-protect
-        (progn
-          (copy-file test-mailx-manual--file
-                     (expand-file-name "mailx.org" directory))
-          (let ((mailx-docs-directory directory))
-            (mailx-docs-build-guides))
-          (seq-do
-           (lambda (guide)
-             (should
-              (equal
-               (with-temp-buffer
-                 (insert-file-contents (expand-file-name (cdr guide) directory))
-                 (buffer-string))
-               (with-temp-buffer
-                 (insert-file-contents
-                  (expand-file-name (cdr guide) source-directory))
-                 (buffer-string)))))
-           mailx-docs-guides))
-      (delete-directory directory t))))
+  (should (= 6 (length (org-docsgen-export-guides test-mailx-manual--file t)))))
 
 (defun test-mailx-manual--texinfo ()
   "Return the Texinfo export of the manual as a string."
@@ -83,16 +61,12 @@
             '(mailx-review-menu mailx-headers-menu mailx-view-menu))))
 
 (ert-deftest mailx-manual-builds-with-makeinfo ()
-  (skip-unless (executable-find "makeinfo"))
+  (skip-unless (and (executable-find "makeinfo") (executable-find "install-info")))
   (let* ((dir (make-temp-file "mailx-manual-" t))
-         (mailx-docs-directory (expand-file-name "docs/" dir))
-         (info (expand-file-name "dist/mailx.info" dir)))
+         (info (expand-file-name "mailx.info" dir)))
     (unwind-protect
         (progn
-          (make-directory mailx-docs-directory t)
-          (copy-file test-mailx-manual--file
-                     (expand-file-name "mailx.org" mailx-docs-directory))
-          (should (equal (mailx-docs-build-info) info))
+          (should (equal (org-docsgen-export-info test-mailx-manual--file dir) info))
           (should (file-exists-p info)))
       (delete-directory dir t))))
 

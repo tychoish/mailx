@@ -22,7 +22,8 @@ after installing the Info manual.  The transient menus also link to its nodes.
 
 The guides are generated from the manual's chapters and committed for GitHub
 readers.  Edit [[file:mailx.org][mailx.org]], then regenerate the guides with
-~mailx-docs-build-guides~ from [[file:build.el][build.el]], as shown below.
+~org-docsgen-export-guides~, as shown below.  Each exported chapter declares
+its filename with an ~EXPORT_FILE_NAME~ property.
 The manual stays self-contained so package builders need only that source file.
 
 * Building and Installing
@@ -30,23 +31,28 @@ The manual stays self-contained so package builders need only that source file.
 :CUSTOM_ID: building
 :END:
 
-Install Emacs 29.1 or later and GNU Texinfo (~makeinfo~ and ~install-info~).
+Install Emacs 29.1 or later, ~org-docsgen~, and GNU Texinfo (~makeinfo~ and
+~install-info~).
 On Debian and Ubuntu the documentation tools are provided by ~texinfo~ and
 ~install-info~.
 
-From the repository root:
+Evaluate the following block from the repository root, or adjust the paths
+for your checkout:
 
-#+begin_src sh
-emacs -Q --batch -l docs/build.el -f mailx-docs-build-guides
-emacs -Q --batch -l docs/build.el -f mailx-docs-build-info
-install-info dist/mailx.info dist/dir
+#+begin_src emacs-lisp :results silent :exports code
+(require 'org-docsgen-export)
+(let ((root (locate-dominating-file default-directory "mailx.el")))
+  (org-docsgen-export-guides (expand-file-name "docs/mailx.org" root))
+  (org-docsgen-export-info (expand-file-name "docs/mailx.org" root)
+                          (expand-file-name "dist/" root)))
 #+end_src
 
 These commands regenerate the six GitHub guides and create ~dist/mailx.texi~,
 ~dist/mailx.info~ and ~dist/dir~.  Generated guides stay committed so GitHub can
 render them; Info and Texinfo build outputs are ignored by Git.
-You can also load [[file:build.el][build.el]] in Emacs and evaluate
-~(mailx-docs-build-guides)~ and ~(mailx-docs-build-info)~.
+Pass a non-nil second argument to ~org-docsgen-export-guides~ to check
+freshness without writing files.  Both functions are provided by the shared
+~org-docsgen~ package.
 
 For a local preview, evaluate this in Emacs from the checkout:
 
@@ -74,7 +80,7 @@ ELPAish's ~:info-files "docs/mailx.org"~ recipe exports the same self-contained
 manual and bundles its Info files for package installation.  It does not need
 to export the generated GitHub guides.
 
-CI regenerates the guides and fails if they differ from the committed copies.
-It also builds Info on both supported Emacs versions and uploads the manual
+CI uses ~tychoish/elisp-ci/docs@main~ to check guides without overwriting
+them and build Info on both supported Emacs versions.  It uploads the manual
 and ~dir~ index as workflow artifacts.  The ERT suite verifies that the manual
 exports and that every Info node referenced by the transient menus exists.
