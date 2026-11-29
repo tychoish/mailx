@@ -26,6 +26,7 @@
 (require 'mailx-classify)
 (require 'mailx-rules)
 (require 'mailx-bulk)
+(require 'mailx-views)
 
 (declare-function annotated-completing-read "annotated-completing-read")
 (declare-function hitl-plan-id "hitl-plan" (plan))
@@ -209,7 +210,7 @@ pending so every accepted entry matches what was reviewed."
   (mailx-review--check-editable entries)
   (pcase prop
     (:folder (mailx-bulk-check-folder value))
-    (:tier (unless (memq value mailx-attention-tiers)
+    (:tier (unless (or (null value) (memq value mailx-attention-tiers))
              (user-error "Unknown attention tier: %S" value)))
     (:tags (mailx--validated-classification
             (list :tier (car mailx-attention-tiers) :tags value)))
@@ -221,16 +222,10 @@ pending so every accepted entry matches what was reviewed."
           entries)
   entries)
 
-(defun mailx-review--read-tier ()
-  "Read an attention tier."
-  (intern (annotated-completing-read
-           (seq-map (lambda (tier) (cons (symbol-name tier) nil)) mailx-attention-tiers)
-           :prompt "Attention tier: " :require-match t)))
-
 (defun mailx-review-set-tier ()
   "Set the proposed tier of the entry at point, or of the entries in the region."
   (interactive)
-  (mailx-review-edit (mailx-review--targets) :tier (mailx-review--read-tier))
+  (mailx-review-edit (mailx-review--targets) :tier (mailx-views-read-tier))
   (mailx-review--render))
 
 (defun mailx-review-set-folder ()

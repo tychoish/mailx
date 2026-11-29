@@ -487,6 +487,15 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
           (mailx-review--load)
           (should-not (plist-get options :newest-first)))))))
 
+(ert-deftest mailx-review-tier-toggle-and-cycle-in-review-buffer ()
+  (test-mailx-review--with-buffer
+    (mailx-toggle-tier-read)
+    (should-not (map-elt (car mailx-review--entries) :tier))
+    (mailx-toggle-tier-read)
+    (should (eq (map-elt (car mailx-review--entries) :tier) 'read))
+    (mailx-cycle-tier)
+    (should (eq (map-elt (car mailx-review--entries) :tier) 'cursory))))
+
 (ert-deftest mailx-review-accept-and-skip-advance-point ()
   (test-mailx-review--with-buffer
     (mailx-review-accept)
