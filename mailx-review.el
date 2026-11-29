@@ -44,6 +44,11 @@
   :type 'integer
   :group 'mailx-review)
 
+(defcustom mailx-review-newest-first t
+  "When non-nil, `mailx-review' classifies newest messages first."
+  :type 'boolean
+  :group 'mailx-review)
+
 (defvar-local mailx-review--root nil
   "Mail root whose proposals the current review buffer shows.")
 
@@ -136,8 +141,11 @@ the proposal came from."
 (defun mailx-review--load ()
   "Classify unclassified mail without changing it and fill the buffer.
 Messages whose file is gone (the mu index is stale) are dropped and counted."
-  (let* ((result (mailx-classify-batch mailx-review--root
-                                       (list :dry-run t :limit mailx-review-limit)))
+  (let* ((result (mailx-classify-batch
+                  mailx-review--root
+                  (list :dry-run t
+                        :limit mailx-review-limit
+                        :newest-first mailx-review-newest-first)))
          (stale 0)
          (live (lambda (message)
                  (or (file-exists-p (map-elt message :path))
@@ -165,8 +173,11 @@ Messages whose file is gone (the mu index is stale) are dropped and counted."
                            (format "Dropped %d messages whose files no longer exist; %s"
                                    stale mailx-review--stale-hint)))
                    (when (map-elt result :truncated)
-                     (cons (format "first %d" (length mailx-review--entries))
-                           (format "Showing the first %d messages and more may remain; raise `mailx-review-limit' or press g after applying"
+                     (cons (format "%s %d"
+                                   (if mailx-review-newest-first "newest" "first")
+                                   (length mailx-review--entries))
+                           (format "Showing the %s %d messages and more may remain; raise `mailx-review-limit' or press g after applying"
+                                   (if mailx-review-newest-first "newest" "first")
                                    (length mailx-review--entries))))))))
     (setq mode-line-process
           (when mailx-review--notices
@@ -401,6 +412,12 @@ SCOPE: address, domain or list."
     (unless (file-exists-p path)
       (user-error "File is gone and the mu index may be stale; %s" mailx-review--stale-hint))
     (view-file-other-window path)))
+
+(defun mailx-review-toggle-newest-first ()
+  "Toggle newest-first ordering and reclassify the review buffer."
+  (interactive)
+  (setq mailx-review-newest-first (not mailx-review-newest-first))
+  (mailx-review--revert))
 
 ;;; Mode
 

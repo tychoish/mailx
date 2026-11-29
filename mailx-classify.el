@@ -556,6 +556,7 @@ sender the subject is matched.  An unusable SCOPE signals a `user-error'."
 OPTIONS is an optional plist supporting:
   :query - mu query selecting messages (default unclassified query)
   :limit - maximum messages to process (default 100)
+  :newest-first - sort by date descending when non-nil (default t)
   :dry-run - if non-nil, don't move or stamp files
   :coordination - must be `exclusive-access' to perform mutations
   :update-index - if non-nil, run mu index --lazy-check after moving files
@@ -570,12 +571,16 @@ The correspondent cache is refreshed from :sent-query, else `mailx-sent-query'."
          (dry-run (map-elt options :dry-run))
          (coordination (map-elt options :coordination))
          (limit (or (map-elt options :limit) 100))
+         (newest-first (if (plist-member options :newest-first)
+                           (map-elt options :newest-first)
+                         t))
          (query (or (map-elt options :query)
                     mailx-unclassified-query))
          (sent-query (or (map-elt options :sent-query) mailx-sent-query))
          (correspondents (mailx--refresh-correspondents-if-stale root sent-query))
          (rules (mailx-rules-load root))
-         (messages (mailx--mu-find root query limit))
+         (messages (let ((mailx--mu-find-newest-first newest-first))
+                     (mailx--mu-find root query limit)))
          (known (mailx-load-correspondents root))
          (total (length messages))
          (processed 0)

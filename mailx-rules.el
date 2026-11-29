@@ -337,6 +337,9 @@ Name the winning rule (first match) and every later, shadowed matching rule."
   "Return first of RULES matching MSG, or nil."
   (seq-find (lambda (rule) (mailx-eval-condition (mailx-rule-match rule) msg)) rules))
 
+(defvar mailx--mu-find-newest-first nil
+  "When non-nil, `mailx--mu-find-output' sorts results newest first.")
+
 (defun mailx--mu-find-output (root query &optional limit)
   "Return mu sexp output for QUERY under ROOT, rejecting query errors.
 LIMIT, when non-nil, caps the number of results."
@@ -344,11 +347,13 @@ LIMIT, when non-nil, caps the number of results."
         (process-environment (cons "LC_ALL=C" process-environment)))
     (unwind-protect
         (with-temp-buffer
-          (let* ((status (apply #'process-file "mu" nil (list (current-buffer) stderr-file) nil
+          (let* ((args (append (when mailx--mu-find-newest-first
+                                 '("--sortfield=date" "--reverse"))
+                               (when limit (list (format "--maxnum=%d" limit)))
+                               (list query)))
+                 (status (apply #'process-file "mu" nil (list (current-buffer) stderr-file) nil
                                 "find" "--muhome" (expand-file-name ".mu" root)
-                                "--format=sexp"
-                                (append (when limit (list (format "--maxnum=%d" limit)))
-                                        (list query))))
+                                "--format=sexp" args))
                  (output (buffer-string))
                  (diagnostic (with-temp-buffer
                                (insert-file-contents stderr-file)

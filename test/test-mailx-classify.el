@@ -462,5 +462,22 @@
                            (with-temp-buffer (insert-file-contents existing) (buffer-string))))))
       (delete-directory root t))))
 
+(ert-deftest mailx-classify-batch-sorts-newest-first-by-default ()
+  (let* ((root (make-temp-file "mailx-sort-" t))
+         (captured nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'process-file)
+                   (lambda (_prog _in _dest _disp &rest args)
+                     (setq captured args)
+                     0)))
+          (mailx-classify-batch root '(:dry-run t :limit 5))
+          (should (member "--sortfield=date" captured))
+          (should (member "--reverse" captured))
+          (setq captured nil)
+          (mailx-classify-batch root '(:dry-run t :limit 5 :newest-first nil))
+          (should-not (member "--sortfield=date" captured))
+          (should-not (member "--reverse" captured)))
+      (delete-directory root t))))
+
 (provide 'test-mailx-classify)
 ;;; test-mailx-classify.el ends here

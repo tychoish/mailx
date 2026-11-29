@@ -84,9 +84,13 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
           '(fresh refreshed)))
 
 (ert-deftest mailx-review-notices-truncation-only-when-truncated ()
-  (let ((state (test-mailx-review--load-with '(:truncated t))))
+  (let* ((mailx-review-newest-first t)
+         (state (test-mailx-review--load-with '(:truncated t))))
     (should (car state))
     (should (string-match-p "mailx-review-limit" (string-join (caddr state) "\n")))
+    (should (string-match-p "newest 2" (string-join (caddr state) "\n"))))
+  (let* ((mailx-review-newest-first nil)
+         (state (test-mailx-review--load-with '(:truncated t))))
     (should (string-match-p "first 2" (string-join (caddr state) "\n"))))
   (should-not (car (test-mailx-review--load-with '(:truncated nil)))))
 
@@ -468,6 +472,20 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
       (should (equal (map-elt entry :tags) '("spam" "bulk"))))
     ;; The entry above point is untouched.
     (should (eq (map-elt (car mailx-review--entries) :tier) 'read))))
+
+(ert-deftest mailx-review-load-passes-newest-first-option ()
+  (let ((options nil))
+    (with-temp-buffer
+      (cl-letf (((symbol-function 'mailx-classify-batch)
+                 (lambda (_root opts) (setq options opts) nil)))
+        (mailx-review-mode)
+        (setq mailx-review--root "/tmp/mail/")
+        (let ((mailx-review-newest-first t))
+          (mailx-review--load)
+          (should (eq (plist-get options :newest-first) t)))
+        (let ((mailx-review-newest-first nil))
+          (mailx-review--load)
+          (should-not (plist-get options :newest-first)))))))
 
 (ert-deftest mailx-review-accept-and-skip-advance-point ()
   (test-mailx-review--with-buffer
