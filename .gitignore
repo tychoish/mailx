@@ -8,3 +8,6 @@
 .coverage/
 coverage/
 dist/
+*.texi
+*.info
+dir
