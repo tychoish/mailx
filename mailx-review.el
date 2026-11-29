@@ -415,7 +415,7 @@ SCOPE: address, domain or list."
   "t" #'mailx-review-set-tier
   "f" #'mailx-review-set-folder
   "l" #'mailx-review-set-tags
-  "r" #'mailx-review-promote
+  "c" #'mailx-review-promote
   "x" #'mailx-review-apply
   "o" #'mailx-review-reopen-plan
   "v" #'mailx-review-view)
