@@ -462,6 +462,23 @@
                            (with-temp-buffer (insert-file-contents existing) (buffer-string))))))
       (delete-directory root t))))
 
+(ert-deftest mailx-stamp-in-place-clears-tier-when-nil ()
+  (let* ((root (make-temp-file "mailx-clear-" t))
+         (path (expand-file-name "msg" root)))
+    (unwind-protect
+        (progn
+          (write-region "Subject: hi\nX-Label: keep tier:read\n\nbody\n" nil path nil 'silent)
+          (mailx-stamp-in-place path nil)
+          (with-temp-buffer
+            (insert-file-contents path)
+            (should (equal (buffer-string) "X-Label: keep\nSubject: hi\n\nbody\n")))
+          (write-region "Subject: hi\nX-Label: tier:bulk\n\nbody\n" nil path nil 'silent)
+          (mailx-stamp-in-place path nil)
+          (with-temp-buffer
+            (insert-file-contents path)
+            (should (equal (buffer-string) "Subject: hi\n\nbody\n"))))
+      (delete-directory root t))))
+
 (ert-deftest mailx-classify-batch-sorts-newest-first-by-default ()
   (let* ((root (make-temp-file "mailx-sort-" t))
          (captured nil))

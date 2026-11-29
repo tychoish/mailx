@@ -340,7 +340,8 @@ Without :gptel-backend an unresolved result is nil.  No message is changed."
   (split-string value "[ \t\r\n,]+" t))
 
 (defun mailx--stamp-buffer (tier tags)
-  "Replace X-Label headers in current unibyte buffer with TIER and TAGS."
+  "Replace X-Label headers in current unibyte buffer with TIER and TAGS.
+When TIER is nil, remove any existing tier label and retain other tags."
   (goto-char (point-min))
   (unless (re-search-forward "\r?\n\r?\n" nil t)
     (error "Message has no header/body separator"))
@@ -359,14 +360,18 @@ Without :gptel-backend an unresolved result is nil.  No message is changed."
           (setq old (append old (mailx--label-tokens value)))
           (delete-region start (point)))))
     (let* ((retained (seq-remove (lambda (token) (string-prefix-p "tier:" token)) old))
-           (labels (delete-dups (append retained (list (concat "tier:" (symbol-name tier))) tags))))
-      (goto-char (point-min))
-      (insert "X-Label: " (mapconcat #'identity labels " ") newline))
+           (tier-label (when tier (list (concat "tier:" (symbol-name tier)))))
+           (labels (delete-dups (append retained tier-label tags))))
+      (when labels
+        (goto-char (point-min))
+        (insert "X-Label: " (mapconcat #'identity labels " ") newline)))
     (set-marker header-end nil)))
 
-(defun mailx--check-tier-and-tags (tier tags)
-  "Signal an error unless TIER is a known tier and TAGS are valid tag strings."
-  (unless (and (memq tier mailx-attention-tiers)
+(defun mailx--check-tier-and-tags (tier tags &optional allow-nil-tier)
+  "Signal an error unless TIER is valid and TAGS are valid tag strings.
+When ALLOW-NIL-TIER is non-nil, TIER may also be nil."
+  (unless (and (or (and allow-nil-tier (null tier))
+                   (memq tier mailx-attention-tiers))
                (seq-every-p (lambda (tag)
                               (and (stringp tag)
                                    (string-match-p "\\`[^[:space:][:cntrl:],]+\\'" tag)
@@ -376,12 +381,13 @@ Without :gptel-backend an unresolved result is nil.  No message is changed."
 ;;;###autoload
 (defun mailx-stamp-in-place (path tier &optional tags)
   "Stamp TIER and TAGS on the message at PATH without moving it.
+TIER may be nil to remove any existing tier label while preserving other tags.
 The stamped copy is written to a hidden temporary file in the same
 directory (mu ignores dotfiles) and renamed over PATH, so readers see
 either the old or the new message.  Refuse symlinks and a message that
 changed while it was being read.  Return PATH.  This keeps the base name
 and flags, so a running mu4e server can re-index it with `mu4e--server-add'."
-  (mailx--check-tier-and-tags tier tags)
+  (mailx--check-tier-and-tags tier tags t)
   (unless (and (file-regular-p path) (not (file-symlink-p path)))
     (error "Not a regular Maildir message: %s" path))
   (let* ((attrs (file-attributes path 'integer))
