@@ -35,6 +35,9 @@
 (declare-function mu4e-context-current "mu4e-context")
 (declare-function mu4e-context-name "mu4e-context")
 
+(defvar crm-separator)
+(defvar mu4e-labels-list)
+
 (defgroup mailx-review nil
   "Review buffer for proposed mail classifications."
   :group 'mailx
@@ -231,28 +234,56 @@ pending so every accepted entry matches what was reviewed."
 (defun mailx-review-set-folder ()
   "Set the proposed folder of the entry at point, or of the entries in the region."
   (interactive)
-  (let ((entries (mailx-review--targets)))
-    (mailx-review-edit entries :folder
-                       (read-string "Folder: " (map-elt (car entries) :folder)))
+  (let* ((entries (mailx-review--targets))
+         (extra (delq nil (seq-map (lambda (entry) (map-elt entry :folder))
+                                   mailx-review--entries)))
+         (folder (mailx-read-folder "Folder" mailx-review--root
+                                    (map-elt (car entries) :folder) extra)))
+    (mailx-review-edit entries :folder folder)
     (mailx-review--render)))
+
+(defun mailx-review--tag-candidates ()
+  "Return known tag strings for completion in the review buffer."
+  (let ((tags (append '("retain" "receipt" "unsubscribed")
+                      (when (boundp 'mu4e-labels-list)
+                        (copy-sequence mu4e-labels-list))
+                      (seq-mapcat (lambda (entry) (copy-sequence (map-elt entry :tags)))
+                                  mailx-review--entries))))
+    (when mailx-review--root
+      (condition-case nil
+          (seq-do (lambda (rule)
+                    (setq tags (append (mailx-rule-tags rule) tags)))
+                  (mailx-rules-load mailx-review--root))
+        (error nil)))
+    (sort (delete-dups (seq-filter #'stringp tags)) #'string-lessp)))
 
 (defun mailx-review-set-tags ()
   "Set the proposed tags of the entry at point, or of the entries in the region."
   (interactive)
-  (let ((entries (mailx-review--targets)))
-    (mailx-review-edit entries :tags
-                       (split-string
-                        (read-string "Tags (space separated): "
-                                     (string-join (map-elt (car entries) :tags) " "))
-                        " " t))
+  (let* ((entries (mailx-review--targets))
+         (crm-separator "[ ,]+")
+         (current (string-join (map-elt (car entries) :tags) ","))
+         (tags (completing-read-multiple
+                "Tags (comma or space separated): "
+                (mailx-review--tag-candidates)
+                nil nil current)))
+    (mailx-review-edit entries :tags tags)
     (mailx-review--render)))
 
 ;;; Accepting
 
+(defconst mailx-review--outcomes
+  '(("accepted" . "Accept proposal for HITL plan")
+    ("skipped" . "Skip without planning")
+    ("pending" . "Reset to pending review"))
+  "Review outcomes offered by `mailx-review-set-outcome'.")
+
 (defun mailx-review-mark (entries status)
-  "Set the review STATUS of ENTRIES to `accepted' or `skipped'.
+  "Set the review STATUS of ENTRIES to `accepted', `skipped', or `pending'.
 Accepting requires every entry to have both a tier and a folder."
   (mailx-review--check-editable entries)
+  (unless (memq status '(accepted skipped pending))
+    (user-error "Unknown review outcome: %S" status))
   (when (and (eq status 'accepted)
              (seq-some (lambda (entry)
                          (not (and (map-elt entry :tier) (map-elt entry :folder))))
@@ -260,6 +291,23 @@ Accepting requires every entry to have both a tier and a folder."
     (user-error "Set a tier and folder before accepting"))
   (seq-do (lambda (entry) (map-put! entry :status status)) entries)
   entries)
+
+(defun mailx-review-set-outcome ()
+  "Choose a review outcome for the entry at point or entries in the region."
+  (interactive)
+  (let ((choice (annotated-completing-read
+                 mailx-review--outcomes
+                 :prompt "Review outcome: " :require-match t)))
+    (mailx-review-mark (mailx-review--targets) (intern choice))
+    (mailx-review--render)
+    (forward-line 1)))
+
+(defun mailx-review-unmark ()
+  "Reset the entry at point, or entries in the region, to `pending'."
+  (interactive)
+  (mailx-review-mark (mailx-review--targets) 'pending)
+  (mailx-review--render)
+  (forward-line 1))
 
 (defun mailx-review-accept ()
   "Accept the proposal at point, or in the region, and move on."
@@ -423,6 +471,8 @@ SCOPE: address, domain or list."
   "p" #'previous-line
   "a" #'mailx-review-accept
   "s" #'mailx-review-skip
+  "u" #'mailx-review-unmark
+  "d" #'mailx-review-set-outcome
   "*" #'mailx-review-accept-all
   "t" #'mailx-review-set-tier
   "f" #'mailx-review-set-folder

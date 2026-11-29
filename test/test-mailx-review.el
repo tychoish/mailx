@@ -460,9 +460,12 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
   (test-mailx-review--with-buffer
     (forward-line 1)
     (cl-letf (((symbol-function 'annotated-completing-read) (lambda (&rest _) "junk"))
-              ((symbol-function 'read-string)
+              ((symbol-function 'completing-read)
                (lambda (prompt &rest _)
-                 (if (string-prefix-p "Folder" prompt) "/trash" "spam bulk"))))
+                 (should (string-prefix-p "Folder" prompt))
+                 "/trash"))
+              ((symbol-function 'completing-read-multiple)
+               (lambda (&rest _) '("spam" "bulk"))))
       (mailx-review-set-tier)
       (mailx-review-set-folder)
       (mailx-review-set-tags))
@@ -472,6 +475,37 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
       (should (equal (map-elt entry :tags) '("spam" "bulk"))))
     ;; The entry above point is untouched.
     (should (eq (map-elt (car mailx-review--entries) :tier) 'read))))
+
+(ert-deftest mailx-review-folder-and-outcome-completion ()
+  (let* ((root (make-temp-file "mailx-review-folders-" t))
+         seen-folders
+         seen-outcomes)
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "inbox/cur" root) t)
+          (make-directory (expand-file-name "receipts/cur" root) t)
+          (test-mailx-review--with-buffer
+            (setq mailx-review--root root)
+            (cl-letf (((symbol-function 'completing-read)
+                       (lambda (_prompt coll &rest _)
+                         (setq seen-folders coll)
+                         "/receipts"))
+                      ((symbol-function 'annotated-completing-read)
+                       (lambda (coll &rest _)
+                         (setq seen-outcomes coll)
+                         "skipped")))
+              (mailx-review-set-folder)
+              (should (member "/inbox" seen-folders))
+              (should (member "/receipts" seen-folders))
+              (should (member "/archive" seen-folders))
+              (should (equal (map-elt (car mailx-review--entries) :folder) "/receipts"))
+              (mailx-review-set-outcome)
+              (should (equal (seq-map #'car seen-outcomes) '("accepted" "skipped" "pending")))
+              (should (eq (map-elt (car mailx-review--entries) :status) 'skipped)))
+            (goto-char (point-min))
+            (mailx-review-unmark)
+            (should (eq (map-elt (car mailx-review--entries) :status) 'pending))))
+      (delete-directory root t))))
 
 (ert-deftest mailx-review-load-passes-newest-first-option ()
   (let ((options nil))
