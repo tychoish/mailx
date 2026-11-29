@@ -121,6 +121,9 @@ Initialize ~mailx~ in your Emacs configuration with `mailx-global-mode`:
 :CUSTOM_ID: manual
 :END:
 
+Start with the [[file:docs/README.org][task guides]] for setup, classification, review, attention views
+and bulk triage.  Each guide is a standalone page on GitHub.
+
 The manual in [[file:docs/mailx.org][docs/mailx.org]] explains what tiers and the other terms mean and walks
 through the common tasks: classifying mail, reviewing proposals, rules, tier
 toggles and the transient menus.  It is exported to Info from that file, so

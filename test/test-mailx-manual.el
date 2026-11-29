@@ -17,6 +17,32 @@
                     (file-name-directory (or load-file-name buffer-file-name)))
   "The Org source of the mailx manual.")
 
+(load (expand-file-name "build.el" (file-name-directory test-mailx-manual--file))
+      nil t)
+
+(ert-deftest mailx-manual-guides-match-the-source ()
+  (let ((directory (make-temp-file "mailx-guides-" t))
+        (source-directory (file-name-directory test-mailx-manual--file)))
+    (unwind-protect
+        (progn
+          (copy-file test-mailx-manual--file
+                     (expand-file-name "mailx.org" directory))
+          (let ((mailx-docs-directory directory))
+            (mailx-docs-build-guides))
+          (seq-do
+           (lambda (guide)
+             (should
+              (equal
+               (with-temp-buffer
+                 (insert-file-contents (expand-file-name (cdr guide) directory))
+                 (buffer-string))
+               (with-temp-buffer
+                 (insert-file-contents
+                  (expand-file-name (cdr guide) source-directory))
+                 (buffer-string)))))
+           mailx-docs-guides))
+      (delete-directory directory t))))
+
 (defun test-mailx-manual--texinfo ()
   "Return the Texinfo export of the manual as a string."
   (with-temp-buffer
