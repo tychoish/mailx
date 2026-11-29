@@ -60,6 +60,12 @@
   "Load notices for the current review buffer, a list of (SHORT . LONG).
 SHORT appears in the mode line, LONG is messaged once when loading.")
 
+(defvar-local mailx-review--show-tier t
+  "When non-nil, show the Tier column in the current review buffer.")
+
+(defvar-local mailx-review--tier-filter nil
+  "When non-nil, show only entries matching this tier or `untiered'.")
+
 (defvar-local mailx-review--entries nil
   "Review entries, in display order.
 Each entry is a plist with :message :tier :folder :tags :source :status.
@@ -120,22 +126,61 @@ the proposal came from."
 
 ;;; Display
 
+(defun mailx-review--table-format ()
+  "Return `tabulated-list-format' for the current review buffer."
+  (vconcat
+   (delq nil
+         (list '("State" 8 t)
+               (when mailx-review--show-tier '("Tier" 8 t))
+               '("Folder" 18 t)
+               '("Tags" 16 nil)
+               '("Source" 14 t)
+               '("From" 26 t)
+               '("Subject" 0 t)))))
+
+(defun mailx-review--tier-column-visible-p ()
+  "Return non-nil when the Tier column is shown in this review buffer."
+  mailx-review--show-tier)
+
+(defun mailx-review-toggle-tier-column ()
+  "Toggle visibility of the Tier column in the current review buffer."
+  (interactive)
+  (setq mailx-review--show-tier (not mailx-review--show-tier))
+  (setq tabulated-list-format (mailx-review--table-format))
+  (tabulated-list-init-header)
+  (mailx-review--render))
+
+(defun mailx-review--visible-entries ()
+  "Return review entries matching `mailx-review--tier-filter'."
+  (cond
+   ((null mailx-review--tier-filter) mailx-review--entries)
+   ((eq mailx-review--tier-filter 'untiered)
+    (seq-filter (lambda (entry) (null (map-elt entry :tier)))
+                mailx-review--entries))
+   (t
+    (seq-filter (lambda (entry) (eq (map-elt entry :tier) mailx-review--tier-filter))
+                mailx-review--entries))))
+
 (defun mailx-review--row (entry)
   "Return the `tabulated-list-entries' row for ENTRY."
   (let ((message (map-elt entry :message))
         (tier (map-elt entry :tier)))
     (list (mailx-review--entry-id entry)
-          (vector (symbol-name (map-elt entry :status))
-                  (if tier (symbol-name tier) "-")
-                  (or (map-elt entry :folder) "-")
-                  (string-join (map-elt entry :tags) ",")
-                  (map-elt entry :source)
-                  (or (car (mailx--sender-addresses (map-elt message :from))) "")
-                  (or (map-elt message :subject) "")))))
+          (vconcat
+           (delq nil
+                 (list (symbol-name (map-elt entry :status))
+                       (when mailx-review--show-tier
+                         (if tier (symbol-name tier) "-"))
+                       (or (map-elt entry :folder) "-")
+                       (string-join (map-elt entry :tags) ",")
+                       (map-elt entry :source)
+                       (or (car (mailx--sender-addresses (map-elt message :from))) "")
+                       (or (map-elt message :subject) "")))))))
 
 (defun mailx-review--render ()
   "Redraw the review table, keeping point."
-  (setq tabulated-list-entries (seq-map #'mailx-review--row mailx-review--entries))
+  (setq tabulated-list-entries
+        (seq-map #'mailx-review--row (mailx-review--visible-entries)))
   (tabulated-list-print t))
 
 (defconst mailx-review--stale-hint
@@ -462,6 +507,21 @@ SCOPE: address, domain or list."
   (setq mailx-review-newest-first (not mailx-review-newest-first))
   (mailx-review--revert))
 
+(defun mailx-review-filter-tier (&optional tier)
+  "Filter displayed review entries to TIER, `untiered', or nil for all."
+  (interactive
+   (list (let* ((choices (append '(("all" . "Show all entries")
+                                   ("untiered" . "Show entries without a tier"))
+                                 (seq-map (lambda (item)
+                                            (cons (symbol-name (car item)) (nth 1 item)))
+                                          mailx-views--tiers)))
+                (picked (annotated-completing-read
+                         choices :prompt "Filter by tier: " :require-match t)))
+           (unless (equal picked "all")
+             (intern picked)))))
+  (setq mailx-review--tier-filter tier)
+  (mailx-review--render))
+
 ;;; Mode
 
 (defvar-keymap mailx-review-mode-map
@@ -484,14 +544,10 @@ SCOPE: address, domain or list."
 
 (define-derived-mode mailx-review-mode tabulated-list-mode "Mailx-Review"
   "Major mode for reviewing proposed mail classifications.
-Nothing is moved from this buffer; accepted entries become a hitl plan."
-  (setq tabulated-list-format [("State" 8 t)
-                               ("Tier" 8 t)
-                               ("Folder" 18 t)
-                               ("Tags" 16 nil)
-                               ("Source" 14 t)
-                               ("From" 26 t)
-                               ("Subject" 0 t)])
+Nothing is moved from this buffer; accepted entries become a hitl plan.
+
+\\{mailx-review-mode-map}"
+  (setq tabulated-list-format (mailx-review--table-format))
   (setq tabulated-list-padding 1)
   (tabulated-list-init-header)
   (setq-local revert-buffer-function #'mailx-review--revert))

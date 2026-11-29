@@ -521,6 +521,23 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
           (mailx-review--load)
           (should-not (plist-get options :newest-first)))))))
 
+(ert-deftest mailx-review-filter-and-tier-column-toggles ()
+  (test-mailx-review--with-buffer
+    (should (mailx-views-tier-display-visible-p))
+    (should (= (length tabulated-list-format) 7))
+    (mailx-views-toggle-tier-display)
+    (should-not (mailx-views-tier-display-visible-p))
+    (should (= (length tabulated-list-format) 6))
+    (mailx-views-toggle-tier-display)
+    (should (mailx-views-tier-display-visible-p))
+    (should (= (length tabulated-list-format) 7))
+    (mailx-review-filter-tier 'read)
+    (should (= (length tabulated-list-entries) 1))
+    (mailx-review-filter-tier 'untiered)
+    (should (= (length tabulated-list-entries) 1))
+    (mailx-review-filter-tier nil)
+    (should (= (length tabulated-list-entries) 2))))
+
 (ert-deftest mailx-review-tier-toggle-and-cycle-in-review-buffer ()
   (test-mailx-review--with-buffer
     (mailx-toggle-tier-read)
