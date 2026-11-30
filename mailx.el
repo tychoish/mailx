@@ -22,6 +22,7 @@
 (require 'mailx-server)
 (require 'mailx-rules)
 (require 'mailx-views)
+(require 'mailx-keys)
 
 (autoload 'mu4e "mu4e" nil t)
 (autoload 'mu4e-update-index "mu4e" nil t)
@@ -233,6 +234,7 @@ YEARS defaults to `mailx-compose-complete-years'."
 
 (defun mailx-global--enable-hooks ()
   "Add hooks managed by `mailx-global-mode'."
+  (mailx-keys--enable)
   (add-hook 'mu4e-compose-mode-hook #'mailx-set-up-message-mode-buffer)
   (add-hook 'mu4e-compose-mode-hook #'whitespace-cleanup)
   (add-hook 'cmdr-spec-mail-activate-hook #'mailx-global--enable-mu4e)
@@ -247,6 +249,7 @@ YEARS defaults to `mailx-compose-complete-years'."
 
 (defun mailx-global--disable-hooks ()
   "Remove hooks managed by `mailx-global-mode'."
+  (mailx-keys--disable)
   (remove-hook 'mu4e-compose-mode-hook #'mailx-set-up-message-mode-buffer)
   (remove-hook 'mu4e-compose-mode-hook #'whitespace-cleanup)
   (remove-hook 'cmdr-spec-mail-activate-hook #'mailx-global--enable-mu4e)
