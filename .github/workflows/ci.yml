@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     env:
-      ELISP_CI_DEPENDENCIES: "mcpkit hitl annotated-completing-read org-docsgen"
+      ELISP_CI_DEPENDENCIES: "mcpkit hitl annotated-completing-read org-docsgen org>=9.7"
     runs-on: ubuntu-latest
     container: silex/emacs:${{ matrix.emacs_version }}-ci
     timeout-minutes: 5

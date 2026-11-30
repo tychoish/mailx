@@ -551,25 +551,10 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
     (mailx-cycle-tier)
     (should (eq (map-elt (car mailx-review--entries) :tier) 'cursory))))
 
-(defun test-mailx-review--transient-keys (prefix)
-  "Collect binding keys defined on transient PREFIX."
-  (let ((keys nil)
-        (stack (list (get prefix 'transient--layout))))
-    (while stack
-      (let ((node (pop stack)))
-        (cond
-         ((vectorp node)
-          (seq-do (lambda (item) (push item stack)) node))
-         ((and (listp node) (eq (car node) 'transient-suffix))
-          (when-let* ((key (plist-get (cdr node) :key)))
-            (push key keys)))
-         ((listp node)
-          (seq-do (lambda (item) (push item stack)) node)))))
-    (nreverse keys)))
-
 (ert-deftest mailx-review-menu-is-a-valid-transient ()
   (should (get 'mailx-review-menu 'transient--prefix))
-  (let ((keys (test-mailx-review--transient-keys 'mailx-review-menu)))
+  (let ((keys (mapcar (lambda (suffix) (oref suffix key))
+                     (transient-suffixes 'mailx-review-menu))))
     (should (> (length keys) 10))
     (should (= (length keys) (length (delete-dups (copy-sequence keys)))))))
 
