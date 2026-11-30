@@ -31,6 +31,13 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends mu4e maildir-utils python3
 
+      - name: Install Compatible Org for Emacs 29
+        if: matrix.emacs_version == '29.4'
+        uses: tychoish/elisp-ci/eval@main
+        with:
+          dependencies: "org>=9.7"
+          eval: '(message "Prepared Org 9.7+ for documentation exports")'
+
       - name: Build Documentation and Check Generated Guides
         uses: tychoish/elisp-ci/docs@main
         with:
