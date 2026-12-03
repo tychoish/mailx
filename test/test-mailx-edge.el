@@ -353,5 +353,37 @@
           (should-not (memq #'whitespace-cleanup mu4e-compose-mode-hook))))
     (mailx-global-mode 1)))
 
+(ert-deftest mailx-edge/global-mode-enables-mu4e-when-loaded-later ()
+  "Enabling `mailx-global-mode' before mu4e activates views once mu4e loads."
+  (let ((was-enabled mailx-global-mode))
+    (unwind-protect
+        (progn
+          (when was-enabled (mailx-global-mode -1))
+          (let ((features (seq-difference (copy-sequence features) '(mu4e mu4e-draft message)))
+                (after-load-functions (copy-sequence after-load-functions))
+                (mailx-global--mu4e-active nil)
+                (enabled 0))
+            (cl-letf (((symbol-function 'mailx-global--enable-mu4e)
+                       (lambda ()
+                         (when (featurep 'mu4e)
+                           (setq enabled (1+ enabled)
+                                 mailx-global--mu4e-active t))))
+                      ((symbol-function 'mailx-global--enable-mu4e-draft) #'ignore)
+                      ((symbol-function 'mailx-global--enable-message) #'ignore))
+              (unwind-protect
+                  (progn
+                    (mailx-global-mode 1)
+                    (should (= enabled 0))
+                    (should (memq #'mailx-global--on-after-load after-load-functions))
+                    (provide 'mu4e)
+                    (run-hook-with-args 'after-load-functions "mu4e.el")
+                    (should (= enabled 1))
+                    (provide 'mu4e-draft)
+                    (provide 'message)
+                    (run-hook-with-args 'after-load-functions "message.el")
+                    (should-not (memq #'mailx-global--on-after-load after-load-functions)))
+                (when mailx-global-mode (mailx-global-mode -1))))))
+      (when was-enabled (mailx-global-mode 1)))))
+
 (provide 'test-mailx-edge)
 ;;; test-mailx-edge.el ends here

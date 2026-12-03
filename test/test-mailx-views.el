@@ -167,5 +167,25 @@
       (should-not (keymap-lookup mu4e-headers-mode-map mailx-headers-menu-key))
       (should-not (keymap-lookup mu4e-view-mode-map mailx-view-menu-key)))))
 
+(ert-deftest mailx-views-loading-does-not-prebind-mu4e-defaults ()
+  "Loading mailx modules before mu4e must not pre-bind mu4e variables to nil."
+  (let ((repo-dir (file-name-directory (symbol-file 'mailx-views-setup 'defun)))
+        (batch-expr "(progn
+                       (require 'mailx-views)
+                       (require 'mailx-server)
+                       (dolist (sym '(mu4e-bookmarks mu4e-headers-fields
+                                      mu4e-header-info-custom
+                                      mu4e-headers-custom-markers
+                                      mu4e-confirm-quit mu4e-context-policy))
+                         (when (default-boundp sym)
+                           (error \"%s was pre-bound before mu4e loaded\" sym))))"))
+    (with-temp-buffer
+      (let ((status (call-process (expand-file-name invocation-name invocation-directory)
+                                  nil t nil "--batch" "-Q"
+                                  "-L" repo-dir
+                                  "--eval" batch-expr)))
+        (unless (zerop status)
+          (ert-fail (buffer-string)))))))
+
 (provide 'test-mailx-views)
 ;;; test-mailx-views.el ends here
