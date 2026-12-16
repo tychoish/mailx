@@ -9,8 +9,8 @@
 ;; This file is not part of GNU Emacs.
 
 ;;; Commentary:
-;; mailx owns its bindings.  This file defines `mailx-command-map', which
-;; cmdr binds beneath the C-c m prefix, and two buffer-local minor modes
+;; mailx owns its bindings.  This file defines `mailx-command-map'
+;; (bound beneath the C-c m prefix), and two buffer-local minor modes
 ;; that carry the compose and headers bindings inside mu4e and message
 ;; buffers.  It must not require mailx.el: mailx.el requires this file,
 ;; and commands are referenced as autoloaded symbols.
@@ -34,7 +34,7 @@
 (autoload 'mailx-capture-task "mailx-org" nil t)
 
 (defvar-keymap mailx-command-map
-  :doc "Keymap cmdr binds beneath the C-c m prefix.
+  :doc "Prefix keymap bound beneath the C-c m prefix.
 
 Holds the mailx triage commands and the raw mu4e entry points, so
 mailx owns the whole mail prefix."

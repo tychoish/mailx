@@ -50,7 +50,6 @@
 (declare-function mailx-capture-task "mailx-org")
 (declare-function mailx-org-setup "mailx-org")
 (declare-function mailx-org-teardown "mailx-org")
-(declare-function cmdr-frame-record-home-frame "cmdr-frame")
 
 (defgroup mailx nil
   "Declarative mail routing, classification, and attention views."
@@ -218,20 +217,6 @@ YEARS defaults to `mailx-compose-complete-years'."
   (advice-remove 'mu4e--draft #'mailx--ad-draft)
   (advice-remove 'mu4e--draft #'mailx--ad-start-for-draft))
 
-(defconst mailx-frame-home-hooks
-  '(mu4e-main-mode-hook
-    mu4e-headers-mode-hook
-    mu4e-view-mode-hook
-    mu4e-compose-mode-hook)
-  "Hooks where `cmdr-frame-record-home-frame' is installed if available.")
-
-(defun mailx-global--maybe-enable-home-frames (&rest _)
-  "Install home-frame hooks once cmdr makes its recorder available."
-  (when (fboundp 'cmdr-frame-record-home-frame)
-    (seq-do (lambda (hook) (add-hook hook #'cmdr-frame-record-home-frame))
-            mailx-frame-home-hooks)
-    (remove-hook 'after-load-functions #'mailx-global--maybe-enable-home-frames)))
-
 (defun mailx-global--on-after-load (&rest _args)
   "Apply deferred mailx integrations as `mu4e' and `message' load."
   (when (featurep 'mu4e)
@@ -250,33 +235,23 @@ YEARS defaults to `mailx-compose-complete-years'."
   (mailx-keys--enable)
   (add-hook 'mu4e-compose-mode-hook #'mailx-set-up-message-mode-buffer)
   (add-hook 'mu4e-compose-mode-hook #'whitespace-cleanup)
-  (add-hook 'cmdr-spec-mail-activate-hook #'mailx-global--enable-mu4e)
-  (add-hook 'cmdr-spec-mail-activate-hook #'mailx-global--enable-message)
   (dolist (hook '(mu4e-main-mode-hook mu4e-headers-mode-hook mu4e-view-mode-hook))
     (add-hook hook #'mailx-global--enable-mu4e)
     (add-hook hook #'mailx-global--enable-message))
   (add-hook 'message-mode-hook #'mailx-global--enable-message)
   (unless (and (featurep 'mu4e) (featurep 'mu4e-draft) (featurep 'message))
-    (add-hook 'after-load-functions #'mailx-global--on-after-load))
-  (if (fboundp 'cmdr-frame-record-home-frame)
-      (mailx-global--maybe-enable-home-frames)
-    (add-hook 'after-load-functions #'mailx-global--maybe-enable-home-frames)))
+    (add-hook 'after-load-functions #'mailx-global--on-after-load)))
 
 (defun mailx-global--disable-hooks ()
   "Remove hooks managed by `mailx-global-mode'."
   (mailx-keys--disable)
   (remove-hook 'mu4e-compose-mode-hook #'mailx-set-up-message-mode-buffer)
   (remove-hook 'mu4e-compose-mode-hook #'whitespace-cleanup)
-  (remove-hook 'cmdr-spec-mail-activate-hook #'mailx-global--enable-mu4e)
-  (remove-hook 'cmdr-spec-mail-activate-hook #'mailx-global--enable-message)
   (dolist (hook '(mu4e-main-mode-hook mu4e-headers-mode-hook mu4e-view-mode-hook))
     (remove-hook hook #'mailx-global--enable-mu4e)
     (remove-hook hook #'mailx-global--enable-message))
   (remove-hook 'message-mode-hook #'mailx-global--enable-message)
-  (remove-hook 'after-load-functions #'mailx-global--on-after-load)
-  (remove-hook 'after-load-functions #'mailx-global--maybe-enable-home-frames)
-  (seq-do (lambda (hook) (remove-hook hook 'cmdr-frame-record-home-frame))
-          mailx-frame-home-hooks))
+  (remove-hook 'after-load-functions #'mailx-global--on-after-load))
 
 (defconst mailx--display-buffer-entry
   '(mailx--buffer-p (display-buffer-reuse-window) (reusable-frames . t))
