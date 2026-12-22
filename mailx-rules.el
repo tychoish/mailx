@@ -365,17 +365,72 @@ LIMIT, when non-nil, caps the number of results."
              (t (error "mu find failed (%s): %s" status diagnostic)))))
       (delete-file stderr-file))))
 
-(defun mailx-test-rule (root rule)
-  "Count matches for RULE in ROOT's mu database using local evaluation.
-Return a plist with :count and :subjects.  Some raw headers are not
-included in mu's sexp output; refuse conditions requiring them."
-  (mailx--validate-rule rule)
-  (let ((condition (mailx-rule-match rule)))
-    (when (seq-some (lambda (op) (memq op (flatten-tree condition)))
-                    '(:delivered-to :has-unsubscribe))
-      (error "Cannot preview conditions requiring unindexed headers")))
+(defun mailx--mu-find-output-async (root query limit callback)
+  "Run `mu find' for QUERY under ROOT asynchronously without blocking.
+LIMIT, when non-nil, caps results.  Calls CALLBACK with (ERR OUTPUT)."
+  (let* ((stdout-buf (generate-new-buffer " *mailx-mu-out*"))
+         (stderr-buf (generate-new-buffer " *mailx-mu-err*"))
+         (stderr-proc nil)
+         (process-environment (cons "LC_ALL=C" process-environment))
+         (args (append (when mailx--mu-find-newest-first
+                         '("--sortfield=date" "--reverse"))
+                       (when limit (list (format "--maxnum=%d" limit)))
+                       (list query)))
+         (settled nil)
+         (cleanup (lambda ()
+                    (when (and stderr-proc (process-live-p stderr-proc))
+                      (delete-process stderr-proc))
+                    (when (buffer-live-p stdout-buf)
+                      (kill-buffer stdout-buf))
+                    (when (buffer-live-p stderr-buf)
+                      (kill-buffer stderr-buf)))))
+    (condition-case err
+        (progn
+          (setq stderr-proc
+                (make-pipe-process
+                 :name "mailx-mu-stderr"
+                 :buffer stderr-buf
+                 :noquery t))
+          (make-process
+           :name "mailx-mu-find"
+           :buffer stdout-buf
+           :stderr stderr-proc
+           :noquery t
+           :command (append (list "mu" "find" "--muhome"
+                                  (expand-file-name ".mu" root)
+                                  "--format=sexp")
+                            args)
+           :sentinel
+           (lambda (proc _event)
+             (when (and (not settled) (not (process-live-p proc)))
+               (setq settled t)
+               (let ((status (process-exit-status proc))
+                     (output (if (buffer-live-p stdout-buf)
+                                 (with-current-buffer stdout-buf (buffer-string))
+                               ""))
+                     (diagnostic (if (buffer-live-p stderr-buf)
+                                     (with-current-buffer stderr-buf
+                                       (string-trim (buffer-string)))
+                                   "")))
+                 (funcall cleanup)
+                 (cond
+                  ((equal status 0) (funcall callback nil output))
+                  ((and (equal status 2) (string-empty-p output)
+                        (equal diagnostic "no matches for search expression"))
+                   (funcall callback nil ""))
+                  (t (funcall callback
+                              (format "mu find failed (%s): %s" status diagnostic)
+                              nil))))))))
+      (error
+       (unless settled
+         (setq settled t)
+         (funcall cleanup)
+         (funcall callback (error-message-string err) nil))))))
+
+(defun mailx--count-rule-matches (output rule)
+  "Count matches for RULE in raw mu sexp OUTPUT string."
   (with-temp-buffer
-    (insert (mailx--mu-find-output root ""))
+    (insert output)
     (let ((count 0)
           (subjects nil))
       (goto-char (point-min))
@@ -386,6 +441,36 @@ included in mu's sexp output; refuse conditions requiring them."
             (when (< (length subjects) 5)
               (push (or (map-elt msg :subject) "") subjects)))))
       (list :count count :subjects (nreverse subjects)))))
+
+(defun mailx-test-rule (root rule)
+  "Count matches for RULE in ROOT's mu database using local evaluation.
+Return a plist with :count and :subjects.  Some raw headers are not
+included in mu's sexp output; refuse conditions requiring them."
+  (mailx--validate-rule rule)
+  (let ((condition (mailx-rule-match rule)))
+    (when (seq-some (lambda (op) (memq op (flatten-tree condition)))
+                    '(:delivered-to :has-unsubscribe))
+      (error "Cannot preview conditions requiring unindexed headers")))
+  (mailx--count-rule-matches (mailx--mu-find-output root "") rule))
+
+(defun mailx-test-rule-async (root rule callback)
+  "Count matches for RULE in ROOT asynchronously; call CALLBACK (ERR RES)."
+  (condition-case err
+      (progn
+        (mailx--validate-rule rule)
+        (let ((condition (mailx-rule-match rule)))
+          (when (seq-some (lambda (op) (memq op (flatten-tree condition)))
+                          '(:delivered-to :has-unsubscribe))
+            (error "Cannot preview conditions requiring unindexed headers")))
+        (mailx--mu-find-output-async
+         root "" nil
+         (lambda (mu-err output)
+           (if mu-err
+               (funcall callback mu-err nil)
+             (condition-case parse-err
+                 (funcall callback nil (mailx--count-rule-matches output rule))
+               (error (funcall callback (error-message-string parse-err) nil)))))))
+    (error (funcall callback (error-message-string err) nil))))
 
 (defun mailx-condition-to-mu-query (condition)
   "Compile CONDITION to a mu query string, rejecting unsupported translations."

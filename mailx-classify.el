@@ -71,11 +71,10 @@ is deliberately no default."
     (mailx--sender-addresses (cdr value)))
    ((listp value) (seq-mapcat #'mailx--sender-addresses value))))
 
-(defun mailx--mu-find (root query &optional limit)
-  "Return mu message plists matching QUERY in ROOT's database.
-LIMIT, when non-nil, caps the number of results."
+(defun mailx--parse-mu-messages (output)
+  "Parse raw mu sexp OUTPUT string into a list of message plists."
   (with-temp-buffer
-    (insert (mailx--mu-find-output root query limit))
+    (insert output)
     (let ((messages nil))
       (goto-char (point-min))
       (while (progn (skip-chars-forward " \t\r\n") (not (eobp)))
@@ -84,6 +83,23 @@ LIMIT, when non-nil, caps the number of results."
             (error "Unexpected mu message output"))
           (push message messages)))
       (nreverse messages))))
+
+(defun mailx--mu-find (root query &optional limit)
+  "Return mu message plists matching QUERY in ROOT's database.
+LIMIT, when non-nil, caps the number of results."
+  (mailx--parse-mu-messages (mailx--mu-find-output root query limit)))
+
+(defun mailx--mu-find-async (root query limit callback)
+  "Find mu messages matching QUERY in ROOT asynchronously.
+LIMIT, when non-nil, caps results.  Calls CALLBACK with (ERR MESSAGES)."
+  (mailx--mu-find-output-async
+   root query limit
+   (lambda (err output)
+     (if err
+         (funcall callback err nil)
+       (condition-case parse-err
+           (funcall callback nil (mailx--parse-mu-messages output))
+         (error (funcall callback (error-message-string parse-err) nil)))))))
 
 ;;;###autoload
 (defun mailx-refresh-correspondents (root sent-query)

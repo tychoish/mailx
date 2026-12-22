@@ -24,6 +24,8 @@
 (require 'mailx-bulk)
 
 (declare-function mailx-test-rule "mailx-rules" (root rule))
+(declare-function mailx-test-rule-async "mailx-rules" (root rule callback))
+(declare-function mailx--mu-find-async "mailx-classify" (root query limit callback))
 (declare-function mailx-rules-load "mailx-rules" (root &optional refresh))
 (declare-function mailx-rules-save "mailx-rules" (root rules))
 (declare-function mailx-rules-export-all "mailx-rules" (root))
@@ -65,6 +67,16 @@ rule is also exported to delivery-time configuration."
       (error "Mail root is not authorized or has no local .mu database"))
     canonical))
 
+(defun mailx-mcp--format-message-summaries (messages)
+  "Convert mu MESSAGES plists into MCP summary vector."
+  (vconcat
+   (seq-map (lambda (message)
+              (list :subject (map-elt message :subject)
+                    :from (format "%s" (map-elt message :from))
+                    :message_id (map-elt message :message-id)
+                    :maildir (map-elt message :maildir)))
+            messages)))
+
 (defun mailx-mcp--list-messages (root limit)
   "Return up to LIMIT unclassified header summaries in ROOT."
   (setq root (mailx-mcp--root root))
@@ -73,25 +85,50 @@ rule is also exported to delivery-time configuration."
     (error "A nonempty unclassified query must be configured"))
   (unless (and (integerp limit) (<= 1 limit 100))
     (error "Limit must be between 1 and 100"))
-  (vconcat
-   (seq-map (lambda (message)
-              (list :subject (map-elt message :subject)
-                    :from (format "%s" (map-elt message :from))
-                    :message_id (map-elt message :message-id)
-                    :maildir (map-elt message :maildir)))
-            (mailx--mu-find root mailx-unclassified-query limit))))
+  (mailx-mcp--format-message-summaries
+   (mailx--mu-find root mailx-unclassified-query limit)))
 
-(defun mailx-mcp--test-rule (root rule-data)
-  "Test candidate RULE-DATA against ROOT's mail database."
-  (setq root (mailx-mcp--root root))
+(defun mailx-mcp--list-messages-async (root limit callback)
+  "Fetch up to LIMIT unclassified summaries in ROOT asynchronously.
+Calls CALLBACK with (ERR VECTOR)."
+  (condition-case err
+      (progn
+        (setq root (mailx-mcp--root root))
+        (unless (and (stringp mailx-unclassified-query)
+                     (not (string-empty-p (string-trim mailx-unclassified-query))))
+          (error "A nonempty unclassified query must be configured"))
+        (unless (and (integerp limit) (<= 1 limit 100))
+          (error "Limit must be between 1 and 100"))
+        (mailx--mu-find-async
+         root mailx-unclassified-query limit
+         (lambda (mu-err messages)
+           (if mu-err
+               (funcall callback mu-err nil)
+             (funcall callback nil (mailx-mcp--format-message-summaries messages))))))
+    (error (funcall callback (error-message-string err) nil))))
+
+(defun mailx-mcp--make-preview-rule (rule-data)
+  "Construct a preview `mailx-rule' from RULE-DATA."
   (let* ((id (intern (format "%s" (or (map-elt rule-data :id) "preview-rule"))))
          (match (map-elt rule-data :match))
          (folder (map-elt rule-data :folder))
          (tier (when-let* ((t-val (map-elt rule-data :tier)))
                  (intern (format "%s" t-val))))
-         (tags (map-elt rule-data :tags))
-         (rule (make-mailx-rule :id id :match match :folder folder :tier tier :tags tags :source 'preview)))
-    (mailx-test-rule root rule)))
+         (tags (map-elt rule-data :tags)))
+    (make-mailx-rule :id id :match match :folder folder :tier tier :tags tags :source 'preview)))
+
+(defun mailx-mcp--test-rule (root rule-data)
+  "Test candidate RULE-DATA against ROOT's mail database."
+  (setq root (mailx-mcp--root root))
+  (mailx-test-rule root (mailx-mcp--make-preview-rule rule-data)))
+
+(defun mailx-mcp--test-rule-async (root rule-data callback)
+  "Test candidate RULE-DATA against ROOT asynchronously via CALLBACK."
+  (condition-case err
+      (progn
+        (setq root (mailx-mcp--root root))
+        (mailx-test-rule-async root (mailx-mcp--make-preview-rule rule-data) callback))
+    (error (funcall callback (error-message-string err) nil))))
 
 (defun mailx-mcp--add-rule (root rule-data)
   "Stage validated RULE-DATA for human review in ROOT's rule store.
@@ -145,14 +182,17 @@ export filters immediately instead."
   (let ((service (or (mcpkit-get-service 'mailx)
                      (mcpkit-define-service 'mailx :description "Mail classification inspection and triage"))))
     (mcpkit-register-tool list_unclassified service
+      :async t
       :description "Inspect unclassified messages in an authorized mail root."
       :input-schema '(:type "object"
                       :properties (:root (:type "string")
                                    :limit (:type "integer" :minimum 1 :maximum 100))
                       :required ["root"])
-      (mailx-mcp--list-messages (map-elt args :root)
-                                (or (map-elt args :limit) 25)))
+      (mailx-mcp--list-messages-async (map-elt args :root)
+                                      (or (map-elt args :limit) 25)
+                                      done))
     (mcpkit-register-tool test_rule service
+      :async t
       :description "Dry-run a candidate mailx rule against historical mail in an authorized root."
       :input-schema '(:type "object"
                       :properties (:root (:type "string")
@@ -160,7 +200,7 @@ export filters immediately instead."
                                           :properties (:match (:type "array"))
                                           :required ["match"]))
                       :required ["root" "rule"])
-      (mailx-mcp--test-rule (map-elt args :root) (map-elt args :rule)))
+      (mailx-mcp--test-rule-async (map-elt args :root) (map-elt args :rule) done))
     (mcpkit-register-tool add_rule service
       :description "Propose a new classification rule for an authorized mail root.  The rule is staged in a hitl plan and takes effect only after a human approves it."
       :input-schema '(:type "object"
