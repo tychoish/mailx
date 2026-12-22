@@ -99,6 +99,7 @@
 
 (ert-deftest mailx-rules-refile-skips-tag-only-rule ()
   (require 'mailx)
+  (defvar message-directory)
   (let ((message-directory "/tmp")
         (rules (list (make-mailx-rule :id 'tag :match '(:subject "Hi")
                                      :tags '("retain"))
