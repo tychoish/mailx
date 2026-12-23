@@ -455,22 +455,26 @@ included in mu's sexp output; refuse conditions requiring them."
 
 (defun mailx-test-rule-async (root rule callback)
   "Count matches for RULE in ROOT asynchronously; call CALLBACK (ERR RES)."
-  (condition-case err
-      (progn
-        (mailx--validate-rule rule)
-        (let ((condition (mailx-rule-match rule)))
-          (when (seq-some (lambda (op) (memq op (flatten-tree condition)))
-                          '(:delivered-to :has-unsubscribe))
-            (error "Cannot preview conditions requiring unindexed headers")))
-        (mailx--mu-find-output-async
-         root "" nil
-         (lambda (mu-err output)
-           (if mu-err
-               (funcall callback mu-err nil)
-             (condition-case parse-err
-                 (funcall callback nil (mailx--count-rule-matches output rule))
-               (error (funcall callback (error-message-string parse-err) nil)))))))
-    (error (funcall callback (error-message-string err) nil))))
+  (let ((validation-error
+         (condition-case err
+             (progn
+               (mailx--validate-rule rule)
+               (when (seq-some (lambda (op)
+                                 (memq op (flatten-tree (mailx-rule-match rule))))
+                               '(:delivered-to :has-unsubscribe))
+                 (error "Cannot preview conditions requiring unindexed headers"))
+               nil)
+           (error (error-message-string err)))))
+    (if validation-error
+        (funcall callback validation-error nil)
+      (mailx--mu-find-output-async
+       root "" nil
+       (lambda (err output)
+         (let ((result (unless err
+                         (condition-case parse-err
+                             (mailx--count-rule-matches output rule)
+                           (error (setq err (error-message-string parse-err)) nil)))))
+           (funcall callback err result)))))))
 
 (defun mailx-condition-to-mu-query (condition)
   "Compile CONDITION to a mu query string, rejecting unsupported translations."

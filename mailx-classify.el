@@ -95,11 +95,11 @@ LIMIT, when non-nil, caps results.  Calls CALLBACK with (ERR MESSAGES)."
   (mailx--mu-find-output-async
    root query limit
    (lambda (err output)
-     (if err
-         (funcall callback err nil)
-       (condition-case parse-err
-           (funcall callback nil (mailx--parse-mu-messages output))
-         (error (funcall callback (error-message-string parse-err) nil)))))))
+     (let ((messages (unless err
+                       (condition-case parse-err
+                           (mailx--parse-mu-messages output)
+                         (error (setq err (error-message-string parse-err)) nil)))))
+       (funcall callback err messages)))))
 
 ;;;###autoload
 (defun mailx-refresh-correspondents (root sent-query)

@@ -51,6 +51,30 @@
               (should (equal (plist-get res :count) 1)))))
       (delete-directory root t))))
 
+(ert-deftest test-mailx-async-parsing-completes-once ()
+  (dolist (start (list (lambda (callback) (mailx--mu-find-async "/tmp" "" nil callback))
+                       (lambda (callback)
+                         (mailx-test-rule-async
+                          "/tmp" (make-mailx-rule :id 'r1 :match '(:from "a@example"))
+                          callback))))
+    (dolist (output '("(" "(:subject \"Match\" :from ((:email \"a@example\")))"))
+      (let ((calls nil)
+            pending)
+        (cl-letf (((symbol-function 'mailx--mu-find-output-async)
+                   (lambda (_root _query _limit callback) (setq pending callback))))
+          (funcall start (lambda (err result)
+                           (push (list err result) calls)
+                           (error "Consumer failed")))
+          (should (equal "Consumer failed"
+                         (error-message-string
+                          (should-error (funcall pending nil output)))))
+          (should (= (length calls) 1))
+          (if (equal output "(")
+              (progn (should (stringp (caar calls)))
+                     (should-not (cadar calls)))
+            (should-not (caar calls))
+            (should (cadar calls))))))))
+
 (ert-deftest test-mailx-mcp-allowlist-and-canonicalization ()
   (let ((root (make-temp-file "mailx-mcp-test-" t))
         (other (make-temp-file "mailx-mcp-test-" t)))
