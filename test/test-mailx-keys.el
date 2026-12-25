@@ -6,6 +6,7 @@
 
 ;;; Code:
 (require 'ert)
+(require 'cl-lib)
 (require 'mailx-keys)
 
 (ert-deftest mailx-keys/command-map-holds-mailx-and-mu4e-commands ()
@@ -21,13 +22,17 @@
 
 (ert-deftest mailx-keys/compose-mode-map-bindings ()
   (should (eq (keymap-lookup mailx-compose-mode-map "M-q") #'ignore))
-  (should (eq (keymap-lookup mailx-compose-mode-map "R") #'mailx-compose-reply))
+  (should-not (keymap-lookup mailx-compose-mode-map "R"))
+  (with-temp-buffer
+    (message-mode)
+    (mailx-compose-mode 1)
+    (should (eq (key-binding "R") #'self-insert-command)))
   (should (eq (keymap-lookup mailx-compose-mode-map "<remap> <mu4e-context-switch>")
               #'mu4e-compose-context-switch)))
 
 (ert-deftest mailx-keys/headers-mode-map-bindings ()
   (should (eq (keymap-lookup mailx-headers-mode-map "C-r") #'mailx-compose-reply))
-  (should (eq (keymap-lookup mailx-headers-mode-map "B") #'mailx-bulk-stage-current-view))
+  (should (eq (keymap-lookup mailx-headers-mode-map "C-c b") #'mailx-bulk-stage-current-view))
   (should (eq (keymap-lookup mailx-headers-mode-map "c") #'mailx-capture-task))
   (should (eq (keymap-lookup mailx-headers-mode-map "o") #'mu4e-headers-mark-for-unread))
   (should (eq (keymap-lookup mailx-headers-mode-map "u") #'mu4e-headers-mark-for-unread))

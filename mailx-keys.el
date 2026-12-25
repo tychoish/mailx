@@ -28,6 +28,8 @@
 (autoload 'mailx-select-account "mailx" nil t)
 (autoload 'mailx-jump-to-tier "mailx-views" nil t)
 (autoload 'mailx-bulk-stage-current-view "mailx-bulk" nil t)
+(autoload 'mailx-headers-menu "mailx" nil t)
+(autoload 'mailx-discover-rules "mailx-discover" nil t)
 (autoload 'mailx-generate-refile-rule "mailx" nil t)
 (autoload 'mailx-sync-and-classify-async "mailx-org" nil t)
 (autoload 'mailx-compose-reply "mailx" nil t)
@@ -42,6 +44,8 @@ mailx owns the whole mail prefix."
   "v" #'mailx-jump-to-tier
   "s" #'mailx-bulk-stage-current-view
   "r" #'mailx-generate-refile-rule
+  "h" #'mailx-headers-menu
+  "i" #'mailx-discover-rules
   "u" #'mailx-sync-and-classify-async
   "m" #'mu4e
   "d" #'mu4e-search-maildir
@@ -51,7 +55,6 @@ mailx owns the whole mail prefix."
 (defvar-keymap mailx-compose-mode-map
   :doc "Bindings active in message and mu4e compose buffers."
   "M-q" #'ignore
-  "R" #'mailx-compose-reply
   "<remap> <mu4e-context-switch>" #'mu4e-compose-context-switch)
 
 ;;;###autoload
@@ -64,7 +67,7 @@ mailx owns the whole mail prefix."
 (defvar-keymap mailx-headers-mode-map
   :doc "Bindings active in mu4e headers buffers."
   "C-r" #'mailx-compose-reply
-  "B" #'mailx-bulk-stage-current-view
+  "C-c b" #'mailx-bulk-stage-current-view
   "c" #'mailx-capture-task
   "o" #'mu4e-headers-mark-for-unread
   "u" #'mu4e-headers-mark-for-unread

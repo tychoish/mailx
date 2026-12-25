@@ -41,6 +41,8 @@
 (declare-function mu4e-contact-email "mu4e-contacts")
 (declare-function mu4e-contact-name "mu4e-contacts")
 
+(autoload 'mailx-discover-rules "mailx-discover" nil t)
+
 (declare-function mailx-review "mailx-review")
 (declare-function mailx-bulk-stage-current-view "mailx-bulk")
 (declare-function mailx-bulk-mark-view-read "mailx-bulk")
@@ -83,12 +85,12 @@
   :type 'string
   :group 'mailx)
 
-(defcustom mailx-headers-menu-key "X"
+(defcustom mailx-headers-menu-key "C-c m h"
   "Key bound to `mailx-headers-menu' in `mu4e-headers-mode-map', or nil."
   :type '(choice (const :tag "Unbound" nil) string)
   :group 'mailx)
 
-(defcustom mailx-view-menu-key "X"
+(defcustom mailx-view-menu-key "C-c m h"
   "Key bound to `mailx-view-menu' in `mu4e-view-mode-map', or nil."
   :type '(choice (const :tag "Unbound" nil) string)
   :group 'mailx)
@@ -325,13 +327,15 @@ Ignores the message mu4e passes to actions."
                (keymapp mu4e-headers-mode-map))
       (setq mailx-global--saved-headers-key
             (cons mailx-headers-menu-key
-                  (keymap-lookup mu4e-headers-mode-map mailx-headers-menu-key)))
+                  (let ((binding (keymap-lookup mu4e-headers-mode-map mailx-headers-menu-key)))
+                    (unless (integerp binding) binding))))
       (keymap-set mu4e-headers-mode-map mailx-headers-menu-key #'mailx-headers-menu))
     (when (and mailx-view-menu-key (boundp 'mu4e-view-mode-map)
                (keymapp mu4e-view-mode-map))
       (setq mailx-global--saved-view-key
             (cons mailx-view-menu-key
-                  (keymap-lookup mu4e-view-mode-map mailx-view-menu-key)))
+                  (let ((binding (keymap-lookup mu4e-view-mode-map mailx-view-menu-key)))
+                    (unless (integerp binding) binding))))
       (keymap-set mu4e-view-mode-map mailx-view-menu-key #'mailx-view-menu))))
 
 (defun mailx-global--disable-mu4e ()
@@ -749,7 +753,7 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
      :description (lambda () (mailx--tier-toggle-description 'junk)))
     ("t" "Choose tier..." mailx-set-tier)
     ("0" "Cycle tier" mailx-cycle-tier)
-    ("T" mailx-views-toggle-tier-display
+    ("v t" mailx-views-toggle-tier-display
      :transient t
      :description (lambda ()
                     (format "Tier column [%s]"
@@ -757,12 +761,13 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
    ["Views & Accounts"
     ("j" "Jump to tier..." mailx-jump-to-tier)
     ("u" "Unclassified view" mailx-jump-unclassified)
-    ("A" "Switch account..." mailx-select-account)]]
+    ("a" "Switch account..." mailx-select-account)]]
   [["Classify & Rules"
     ("r" "Review classifications" mailx-review-from-mu4e)
     ("g" "Generate refile rule..." mailx-generate-refile-rule)
+    ("d" "Discover rules..." mailx-discover-rules)
     ("e" "Explain matching rules" mailx-explain-rules)
-    ("R" "Open rules file" mailx-rules-find-file)]
+    ("f" "Open rules file" mailx-rules-find-file)]
    ["Bulk & Org"
     ("b" "Stage view as plan" mailx-bulk-stage-current-view)
     ("m" "Stage mark-read plan" mailx-bulk-mark-view-read)
@@ -787,23 +792,24 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
      :description (lambda () (mailx--tier-toggle-description 'junk)))
     ("t" "Choose tier..." mailx-set-tier)
     ("0" "Cycle tier" mailx-cycle-tier)
-    ("T" mailx-views-toggle-tier-display
+    ("v t" mailx-views-toggle-tier-display
      :transient t
      :description (lambda ()
                     (format "Tier header [%s]"
                             (if (mailx-views-tier-display-visible-p) "ON" "OFF"))))]
    ["Message"
-    ("R" "Reply (ask reply-all)" mailx-compose-reply)
-    ("U" "Unsubscribe" mailx-unsubscribe)
+    ("m r" "Reply (ask reply-all)" mailx-compose-reply)
+    ("u" "Unsubscribe" mailx-unsubscribe)
     ("c" "Capture Org task" mailx-capture-task)]]
   [["Rules & Review"
     ("g" "Generate refile rule..." mailx-generate-refile-rule)
+    ("d" "Discover rules..." mailx-discover-rules)
     ("e" "Explain matching rules" mailx-explain-rules)
     ("r" "Review classifications" mailx-review-from-mu4e)
     ("f" "Open rules file" mailx-rules-find-file)]
    ["Views & Help"
     ("j" "Jump to tier..." mailx-jump-to-tier)
-    ("A" "Switch account..." mailx-select-account)
+    ("a" "Switch account..." mailx-select-account)
     ("q" "Quit" transient-quit-one)]])
 
 (provide 'mailx)

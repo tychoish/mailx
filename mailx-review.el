@@ -562,26 +562,27 @@ SCOPE: address, domain or list."
     ("x" "Apply accepted (plan)" mailx-review-apply)
     ("o" "Reopen plan" mailx-review-reopen-plan)
     ("c" "Promote to rule" mailx-review-promote)
-    ("C" "Promote (choose scope)..." mailx-review-promote-choose-scope)
-    ("R" "Open rules file" mailx-rules-find-file)]
+    ("i" "Discover initial rules..." mailx-discover-rules)
+    ("p s" "Promote (choose scope)..." mailx-review-promote-choose-scope)
+    ("r f" "Open rules file" mailx-rules-find-file)]
    ["View & Options"
     ("v" "View raw message" mailx-review-view)
-    ("T" mailx-views-toggle-tier-display
+    ("w t" mailx-views-toggle-tier-display
      :transient t
      :description (lambda ()
                     (format "Tier column [%s]"
                             (if (mailx-views-tier-display-visible-p) "ON" "OFF"))))
-    ("F" mailx-review-filter-tier
+    ("w f" mailx-review-filter-tier
      :transient t
      :description (lambda ()
                     (format "Filter tier [%s]"
                             (or mailx-review--tier-filter "all"))))
-    ("S" mailx-review-toggle-newest-first
+    ("w s" mailx-review-toggle-newest-first
      :transient t
      :description (lambda ()
                     (format "Order [%s]"
                             (if mailx-review-newest-first "newest" "oldest"))))
-    ("N" mailx-review-set-limit
+    ("w n" mailx-review-set-limit
      :transient t
      :description (lambda () (format "Limit [%d]" mailx-review-limit)))]
    ["Help & Refresh"
