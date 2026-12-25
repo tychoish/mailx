@@ -184,8 +184,11 @@ boss matches the broad rule and the second rule never runs.
 
 ** Common Rule Tasks
 
-- Create a rule from a message in mu4e with ~mailx-generate-refile-rule~.  It
-  previews how many messages the rule would match before saving.
+- Create a rule from a message in mu4e with ~mailx-generate-refile-rule~.
+  It defaults to the sender field and prefills an exact-match regexp using
+  the sender's email address, not their display name.  Edit that regexp to
+  broaden the match (for example, to an entire domain), or choose another
+  field.  It previews how many messages the rule would match before saving.
 - See which rule classifies a message, and which later rules it hides, with
   ~mailx-explain-rules~.
 - Edit the rules file directly with ~mailx-rules-find-file~.
@@ -269,13 +272,32 @@ lines in the buffer.  Separate several tags with a comma or a space.
 Press ~c~ to save a rule that reproduces the line at point.  The rule matches the
 message's mailing list when it has one.  For a sender on a free mail provider
 listed in ~mailx-freemail-domains~ it matches the exact address, and for any
-other sender it matches the whole domain.  With a prefix argument, or ~C~ in the
+other sender it matches the whole domain.  With a prefix argument, or ~p s~ in the
 menu, you choose address, domain or list yourself.
 
 Before saving, ~mailx~ shows how many messages the rule matches and warns when an
 earlier rule already matches this message, since that rule would win.  New
 rules are added last and existing rules are never reordered.  Press ~g~
 afterwards to reclassify the remaining lines.
+
+** Discovering an Initial Ruleset
+
+Run ~M-x mailx-discover-rules~, press ~d~ in the headers or message menu,
+or ~i~ in the review menu.  Edit the mu query (unclassified mail by default)
+and choose a sample limit.  Discovery groups messages by mailing list or
+exact sender, with the largest groups first.  Messages already covered by a
+rule are skipped.  Messages without a list or sender are omitted.
+
+For each group, inspect example subjects and choose classify, skip, or finish.
+Choose an attention tier and destination folder.  The existing rule preview
+shows matches across the full index and asks before saving each rule.  Saved
+rules are appended to the current mail root's ruleset; existing rules remain.
+C-g or finishing preserves rules already confirmed.  Discovery does not move
+or stamp messages.  The sample is bounded, so repeat with another query or a
+larger limit to explore more mail.
+
+After saving rules, open ~mailx-review~ to inspect their classifications,
+accept the desired proposals, and use ~x~ to stage a plan for review and apply.
 
 ** Applying Accepted Lines
 
@@ -313,8 +335,8 @@ mailx-jump-to-tier~ picks a tier and shows each one with its unread count.
 
 The tier appears as a column in the mu4e headers view, as a field in the
 message view, and as a column in the review buffer.  ~mailx-views-toggle-tier-display~
-shows or hides it in whichever of these you are in.  It is also bound to ~T~ in
-the menus.
+shows or hides it in whichever of these you are in.  It is also bound to ~v t~ in the headers and message menus, and
+~w t~ in the review menu.
 
 ** Changing a Tier
 
@@ -332,17 +354,26 @@ its name and flags, and ask a running mu4e to re-read it.
 
 ** Headers and Message Menus
 
-~X~ opens ~mailx-headers-menu~ in the headers view and ~mailx-view-menu~ in the
+~C-c m x~ runs ~mailx-execute-extended-command~: the standard extended-command
+picker restricted to interactive commands beginning with ~mu4e-~ or ~mailx-~.
+A prefix argument is passed through to the selected command.
+
+~C-c m h~ opens ~mailx-headers-menu~ in the headers view and ~mailx-view-menu~ in the
 message view.  Change the keys with ~mailx-headers-menu-key~ and
 ~mailx-view-menu-key~, or set either to nil for no binding.  Both are also in
 the mu4e actions menu as /mailx menu/.
 
 Both menus put the tier toggles on ~1~ to ~5~, with a mark showing which is
-current, ~t~ to choose, ~0~ to cycle and ~T~ to show or hide the tier.  They
+current, ~t~ to choose, ~0~ to cycle and ~v t~ to show or hide the tier.  They
 also reach the review buffer, rule creation, the rules file, account
 switching and jumping to a tier.  The headers menu adds staging a bulk plan
 and capturing an Org task; the message menu adds reply, unsubscribe and
 capture.
+
+~mailx-unsubscribe~ prefers the email option in a message's List-Unsubscribe
+header.  It opens a draft with the supplied address, subject, and body for you
+to review and send.  If only a website is offered, it opens that website.
+A prefix argument lets you choose from all advertised methods instead.
 
 * Bulk Triage
 :PROPERTIES:
@@ -401,5 +432,5 @@ Enable the global mode and tell ~mailx~ what you have sent:
   the plan.
 - Teach ~mailx~ about a sender: press ~c~ on a line in the review buffer, then ~g~.
 - Find out why a message went where it did: ~M-x mailx-explain-rules~.
-- Fix a single message's tier: press ~X~ and then ~1~ to ~5~.
-- Hide the tier column: press ~X~ and then ~T~.
+- Fix a single message's tier: press ~C-c m h~ and then ~1~ to ~5~.
+- Hide the tier column: press ~C-c m h~ and then ~v t~.

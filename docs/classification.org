@@ -66,8 +66,11 @@ The first matching rule wins.  A broad rule above a specific one hides it: if
 boss matches the broad rule and the second rule never runs.
 * Common Rule Tasks
 
-- Create a rule from a message in mu4e with ~mailx-generate-refile-rule~.  It
-  previews how many messages the rule would match before saving.
+- Create a rule from a message in mu4e with ~mailx-generate-refile-rule~.
+  It defaults to the sender field and prefills an exact-match regexp using
+  the sender's email address, not their display name.  Edit that regexp to
+  broaden the match (for example, to an entire domain), or choose another
+  field.  It previews how many messages the rule would match before saving.
 - See which rule classifies a message, and which later rules it hides, with
   ~mailx-explain-rules~.
 - Edit the rules file directly with ~mailx-rules-find-file~.

@@ -37,7 +37,7 @@ Enable the global mode and tell ~mailx~ what you have sent:
   the plan.
 - Teach ~mailx~ about a sender: press ~c~ on a line in the review buffer, then ~g~.
 - Find out why a message went where it did: ~M-x mailx-explain-rules~.
-- Fix a single message's tier: press ~X~ and then ~1~ to ~5~.
-- Hide the tier column: press ~X~ and then ~T~.
+- Fix a single message's tier: press ~C-c m h~ and then ~1~ to ~5~.
+- Hide the tier column: press ~C-c m h~ and then ~v t~.
 
 Read the [[file:mailx.org][complete document]].

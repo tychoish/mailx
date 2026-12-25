@@ -172,7 +172,7 @@ From a headers buffer, run ~M-x mailx-bulk-stage-current-view~ to snapshot the v
 :CUSTOM_ID: workflow-review
 :END:
 
-Run ~M-x mailx-review~, or open the mailx transient menu (~X~ in a headers or message view, or ~a~ actions), to classify unclassified mail without changing it.  From a headers buffer, /stage view as plan/ in the same menu runs ~mailx-bulk-stage-current-view~.  Press ~?~ or ~m~ in the review buffer to open ~mailx-review-menu~ for its keys, tier toggles, and options.  Each proposal appears in a table with its tier, folder, tags and source (a named rule, a heuristic, or ~none~ when no stage could classify the message).  Nothing is moved from this buffer.
+Run ~M-x mailx-review~, or open the mailx transient menu (~C-c m h~ in a headers or message view, or ~a~ actions), to classify unclassified mail without changing it.  From a headers buffer, /stage view as plan/ in the same menu runs ~mailx-bulk-stage-current-view~.  Press ~?~ or ~m~ in the review buffer to open ~mailx-review-menu~ for its keys, tier toggles, and options.  Each proposal appears in a table with its tier, folder, tags and source (a named rule, a heuristic, or ~none~ when no stage could classify the message).  Nothing is moved from this buffer.
 
 | Key | Action |
 |---|---|
@@ -253,8 +253,8 @@ Rules also drive delivery-time filters.  ~mailx-rules-export-all~ writes ~tools/
 | ~mailx-bulk-stage-current-view~ | Stage visible messages into a Human-in-the-Loop triage plan. |
 | ~mailx-review~ | Review, edit and apply proposed classifications. |
 | ~mailx-review-menu~ | Transient menu for options, tier toggles, and keybindings in the review buffer. |
-| ~mailx-headers-menu~ | Transient menu for ~mu4e-headers-mode~ (~X~). |
-| ~mailx-view-menu~ | Transient menu for ~mu4e-view-mode~ (~X~). |
+| ~mailx-headers-menu~ | Transient menu for ~mu4e-headers-mode~ (~C-c m h~). |
+| ~mailx-view-menu~ | Transient menu for ~mu4e-view-mode~ (~C-c m h~). |
 | ~mailx-set-tier~ / ~mailx-toggle-tier~ | Assign, toggle, or clear a message's attention tier across views. |
 | ~mailx-views-toggle-tier-display~ | Show or hide the Tier column/header across views. |
 | ~mailx-classify-batch~ | Classify unclassified mail; returns a summary with ~:errors~, ~:unresolved~ and ~:correspondents~. |

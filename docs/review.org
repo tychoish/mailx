@@ -67,13 +67,31 @@ lines in the buffer.  Separate several tags with a comma or a space.
 Press ~c~ to save a rule that reproduces the line at point.  The rule matches the
 message's mailing list when it has one.  For a sender on a free mail provider
 listed in ~mailx-freemail-domains~ it matches the exact address, and for any
-other sender it matches the whole domain.  With a prefix argument, or ~C~ in the
+other sender it matches the whole domain.  With a prefix argument, or ~p s~ in the
 menu, you choose address, domain or list yourself.
 
 Before saving, ~mailx~ shows how many messages the rule matches and warns when an
 earlier rule already matches this message, since that rule would win.  New
 rules are added last and existing rules are never reordered.  Press ~g~
 afterwards to reclassify the remaining lines.
+* Discovering an Initial Ruleset
+
+Run ~M-x mailx-discover-rules~, press ~d~ in the headers or message menu,
+or ~i~ in the review menu.  Edit the mu query (unclassified mail by default)
+and choose a sample limit.  Discovery groups messages by mailing list or
+exact sender, with the largest groups first.  Messages already covered by a
+rule are skipped.  Messages without a list or sender are omitted.
+
+For each group, inspect example subjects and choose classify, skip, or finish.
+Choose an attention tier and destination folder.  The existing rule preview
+shows matches across the full index and asks before saving each rule.  Saved
+rules are appended to the current mail root's ruleset; existing rules remain.
+C-g or finishing preserves rules already confirmed.  Discovery does not move
+or stamp messages.  The sample is bounded, so repeat with another query or a
+larger limit to explore more mail.
+
+After saving rules, open ~mailx-review~ to inspect their classifications,
+accept the desired proposals, and use ~x~ to stage a plan for review and apply.
 * Applying Accepted Lines
 
 Press ~x~ to group the accepted lines by tier, folder and tags and open them as
