@@ -24,9 +24,6 @@
 (require 'mailx-views)
 (require 'mailx-keys)
 
-(autoload 'mu4e "mu4e" nil t)
-(autoload 'mu4e-update-index "mu4e" nil t)
-(autoload 'mu4e-update-mail-and-index "mu4e" nil t)
 (autoload 'make-mu4e-context "mu4e-context")
 (autoload 'mu4e-context-switch "mu4e-context" nil t)
 (autoload 'mu4e-compose-context-switch "mu4e-compose" nil t)
