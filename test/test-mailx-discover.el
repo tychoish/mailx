@@ -67,8 +67,18 @@
 (defun test-mailx-menus--keys (node)
   "Collect suffix keys recursively from transient layout NODE."
   (cond
-   ((and (listp node) (eq (car node) 'transient-suffix))
-    (list (plist-get (cdr node) :key)))
+   ((and (consp node) (eq (car node) 'transient-suffix))
+    (let* ((rest (cdr node))
+           (plist (if (and (consp rest) (listp (car rest)))
+                      (car rest)
+                    rest)))
+      (when-let* ((key (plist-get plist :key)))
+        (list key))))
+   ((and (consp node)
+         (integerp (car node))
+         (consp (cdr node))
+         (eq (cadr node) 'transient-suffix))
+    (test-mailx-menus--keys (cdr node)))
    ((vectorp node) (seq-mapcat #'test-mailx-menus--keys (append node nil)))
    ((listp node) (seq-mapcat #'test-mailx-menus--keys node))))
 

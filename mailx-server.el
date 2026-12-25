@@ -19,11 +19,12 @@
 ;; Publish entry points at package activation, before clients install advice.
 ;; Load the complete mu4e feature: its server requires initialization state
 ;; defined by mu4e.el, even when the command lives in mu4e-update.el.
-;;;###autoload
-(progn
-  (autoload 'mu4e "mu4e" nil t)
-  (autoload 'mu4e-update-index "mu4e" nil t)
-  (autoload 'mu4e-update-mail-and-index "mu4e" nil t))
+;;;###autoload (autoload 'mu4e "mu4e" nil t)
+;;;###autoload (autoload 'mu4e-update-index "mu4e" nil t)
+;;;###autoload (autoload 'mu4e-update-mail-and-index "mu4e" nil t)
+(autoload 'mu4e "mu4e" nil t)
+(autoload 'mu4e-update-index "mu4e" nil t)
+(autoload 'mu4e-update-mail-and-index "mu4e" nil t)
 (autoload 'mu4e-quit "mu4e" nil t)
 (declare-function mu4e-running-p "mu4e-server")
 
