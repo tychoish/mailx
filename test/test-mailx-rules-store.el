@@ -210,5 +210,14 @@
           (should (= 1 (plist-get result :total-rules))))
       (delete-directory root t))))
 
+(ert-deftest mailx-rules-export-all-is-an-interactive-command ()
+  (let ((root (make-temp-file "mailx-export-command-" t)) result)
+    (unwind-protect
+        (cl-letf (((symbol-function 'mailx-current-maildir) (lambda () root)))
+          (setq result (call-interactively #'mailx-rules-export-all))
+          (should (equal (plist-get result :fdm) (expand-file-name "tools/fdm.conf" root)))
+          (should (= (plist-get result :count) 0)))
+      (delete-directory root t))))
+
 (provide 'test-mailx-rules-store)
 ;;; test-mailx-rules-store.el ends here
