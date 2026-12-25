@@ -35,11 +35,28 @@
 (autoload 'mailx-compose-reply "mailx" nil t)
 (autoload 'mailx-capture-task "mailx-org" nil t)
 
+(defun mailx--mail-command-p (command _buffer)
+  "Return non-nil when COMMAND has a mu4e or mailx prefix."
+  (or (string-prefix-p "mu4e-" (symbol-name command))
+      (string-prefix-p "mailx-" (symbol-name command))))
+
+;;;###autoload
+(defun mailx-execute-extended-command (prefixarg)
+  "Execute a mu4e or mailx command, passing PREFIXARG to it.
+Use the standard extended-command reader, restricted to mail commands.
+Load mu4e's command definitions without starting its server."
+  (interactive "P")
+  (require 'mu4e)
+  (let ((read-extended-command-predicate #'mailx--mail-command-p))
+    (with-suppressed-warnings ((interactive-only execute-extended-command))
+      (execute-extended-command prefixarg))))
+
 (defvar-keymap mailx-command-map
   :doc "Prefix keymap bound beneath the C-c m prefix.
 
 Holds the mailx triage commands and the raw mu4e entry points, so
 mailx owns the whole mail prefix."
+  "x" #'mailx-execute-extended-command
   "a" #'mailx-select-account
   "v" #'mailx-jump-to-tier
   "s" #'mailx-bulk-stage-current-view

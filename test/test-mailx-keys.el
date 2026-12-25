@@ -10,6 +10,7 @@
 (require 'mailx-keys)
 
 (ert-deftest mailx-keys/command-map-holds-mailx-and-mu4e-commands ()
+  (should (eq (keymap-lookup mailx-command-map "x") #'mailx-execute-extended-command))
   (should (eq (keymap-lookup mailx-command-map "a") #'mailx-select-account))
   (should (eq (keymap-lookup mailx-command-map "v") #'mailx-jump-to-tier))
   (should (eq (keymap-lookup mailx-command-map "s") #'mailx-bulk-stage-current-view))
@@ -63,6 +64,25 @@
         (should-not (memq #'mailx-headers-mode mu4e-headers-mode-hook))
         (should-not (memq #'mailx-compose-mode mu4e-compose-mode-hook))
         (should-not (memq #'mailx-compose-mode message-mode-hook)))))
+
+(ert-deftest mailx-keys/extended-command-filters-both-mail-prefixes ()
+  (should (mailx--mail-command-p 'mu4e-search nil))
+  (should (mailx--mail-command-p 'mailx-discover-rules nil))
+  (should-not (mailx--mail-command-p 'mu4extra-command nil))
+  (should-not (mailx--mail-command-p 'mailxyz-command nil))
+  (should-not (mailx--mail-command-p 'find-file nil)))
+
+(ert-deftest mailx-keys/extended-command-preserves-prefix-and-reader ()
+  (let ((read-extended-command-predicate nil)
+        received-prefix received-predicate)
+    (cl-letf (((symbol-function 'execute-extended-command)
+               (lambda (prefix &rest _)
+                 (setq received-prefix prefix)
+                 (setq received-predicate read-extended-command-predicate))))
+      (mailx-execute-extended-command '(4)))
+    (should (equal received-prefix '(4)))
+    (should (eq received-predicate #'mailx--mail-command-p))
+    (should-not read-extended-command-predicate)))
 
 (provide 'test-mailx-keys)
 ;;; test-mailx-keys.el ends here
