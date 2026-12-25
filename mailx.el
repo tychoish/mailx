@@ -598,11 +598,13 @@ Preview matching messages before confirming persistence in the current maildir."
   (mu4e-compose-reply (yes-or-no-p "Reply to all?")))
 
 ;;;###autoload
-(defun mailx-unsubscribe (msg)
+(defun mailx-unsubscribe (msg &optional choose-method)
   "Unsubscribe from a mailing list using the List-Unsubscribe header in MSG.
-For mailto: URIs, opens a compose buffer pre-filled with the unsubscribe
-address, subject, and body.  For https: URIs, opens the URL in a browser."
-  (interactive (list (mu4e-message-at-point)))
+Prefer mailto: URIs, opening a compose buffer pre-filled with the unsubscribe
+address, subject, and body for review and sending.  When no email option is
+available, use a website.  With CHOOSE-METHOD (interactively, a prefix
+argument), choose from all advertised methods instead."
+  (interactive (list (mu4e-message-at-point) current-prefix-arg))
   (let* ((header (or (mu4e-fetch-field msg "List-Unsubscribe")
                      (user-error "No List-Unsubscribe header found")))
          (uris (let (result)
@@ -614,6 +616,9 @@ address, subject, and body.  For https: URIs, opens the URL in a browser."
                  (nreverse result))))
     (unless uris
       (user-error "No unsubscribe URIs in List-Unsubscribe header"))
+    (unless choose-method
+      (when-let* ((email-uris (seq-filter (lambda (uri) (string-prefix-p "mailto:" uri)) uris)))
+        (setq uris email-uris)))
     (let ((uri (if (cdr uris)
                    (completing-read "Unsubscribe via: " uris nil t)
                  (car uris))))

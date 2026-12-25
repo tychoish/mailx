@@ -9,6 +9,7 @@
 (require 'ert)
 (require 'cl-lib)
 (require 'map)
+(require 'url-mailto)
 (require 'mailx)
 
 (dolist (dir (append '("/usr/share/emacs/site-lisp/mu4e")
@@ -39,10 +40,10 @@
     (should (equal "42" (mailx--field-display-value nil :num)))
     (should (equal "Ann, bob@x.org" (mailx--field-display-value nil :people)))))
 
-(defun mailx-edge--unsubscribe (header)
-  "Run `mailx-unsubscribe' against HEADER."
+(defun mailx-edge--unsubscribe (header &optional choose-method)
+  "Run `mailx-unsubscribe' against HEADER, passing CHOOSE-METHOD."
   (cl-letf (((symbol-function 'mu4e-fetch-field) (lambda (&rest _) header)))
-    (mailx-unsubscribe 'msg)))
+    (mailx-unsubscribe 'msg choose-method)))
 
 (ert-deftest mailx-edge/unsubscribe-missing-header ()
   (should-error (mailx-edge--unsubscribe nil) :type 'user-error))
@@ -63,8 +64,28 @@
   (let (visited)
     (cl-letf (((symbol-function 'browse-url) (lambda (u &rest _) (setq visited u)))
               ((symbol-function 'completing-read) (lambda (_p uris &rest _) (cadr uris))))
-      (mailx-edge--unsubscribe "<mailto:a@x.org>, <https://example.org/two>"))
+      (mailx-edge--unsubscribe "<mailto:a@x.org>, <https://example.org/two>" t))
     (should (equal "https://example.org/two" visited))))
+
+(ert-deftest mailx-edge/unsubscribe-prefers-email-over-web ()
+  (let ((uri "mailto:leave@example.org?subject=unsubscribe&body=please%20remove")
+        (composed nil))
+    (cl-letf (((symbol-function 'url-mailto)
+               (lambda (url &rest _) (setq composed (url-recreate-url url))))
+              ((symbol-function 'browse-url) (lambda (&rest _) (ert-fail "Opened website")))
+              ((symbol-function 'completing-read) (lambda (&rest _) (ert-fail "Prompted for website"))))
+      (mailx-edge--unsubscribe (format "<https://example.org/leave>, <%s>" uri)))
+    (should (equal composed uri))))
+
+(ert-deftest mailx-edge/unsubscribe-multiple-email-addresses-prompt ()
+  (let (choices composed)
+    (cl-letf (((symbol-function 'url-mailto)
+               (lambda (url &rest _) (setq composed (url-recreate-url url))))
+              ((symbol-function 'completing-read)
+               (lambda (_prompt uris &rest _) (setq choices uris) (cadr uris))))
+      (mailx-edge--unsubscribe "<mailto:a@example.org>, <https://example.org/leave>, <mailto:b@example.org>"))
+    (should (equal choices '("mailto:a@example.org" "mailto:b@example.org")))
+    (should (equal composed "mailto:b@example.org"))))
 
 (defvar mu4e-main-mode-hook)
 (defvar mu4e-headers-mode-hook)
