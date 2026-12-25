@@ -6,6 +6,8 @@
 
 ;;; Code:
 
+(require 'logx)
+
 (require 'map)
 (require 'seq)
 (require 'subr-x)
@@ -88,9 +90,10 @@ Afterward use `mailx-review' to preview classifications and stage an apply plan.
   (let* ((messages (mailx--mu-find root query limit))
          (groups (mailx-discover-groups messages (mailx-rules-load root)))
          (saved (mailx-discover--guide root groups)))
-    (message "Discovery: saved %d rules from %d groups (%d sampled%s). Run mailx-review to preview and apply"
-             saved (length groups) (length messages)
-             (if (= (length messages) limit) "; sample limit reached, more may remain" ""))
+    (logx-info :cat 'mailx.discovery
+               :msg (format "Discovery: saved %d rules from %d groups (%d sampled%s). Run mailx-review to preview and apply"
+			    saved (length groups) (length messages)
+			    (if (= (length messages) limit) "; sample limit reached, more may remain" "")))
     (when (and (> saved 0) (yes-or-no-p "Review classifications with the new rules now? "))
       (mailx-review root))
     saved))

@@ -145,8 +145,8 @@
 
 (ert-deftest mailx-rules-load-only-warns-about-risky-regexp ()
   (let (warned)
-    (cl-letf (((symbol-function 'display-warning)
-               (lambda (_type message &rest _) (push message warned))))
+    (cl-letf (((symbol-function 'logx--emit-event)
+               (lambda (_level _category text _source _data) (push text warned))))
       (mailx-test--with-rules-text
        "((:id risky :match (:subject \"\\\\(a*\\\\)*b\") :folder \"/a\"))"
        (lambda (root)
@@ -209,6 +209,8 @@
           (should (plist-get result :skipped))
           (should (= 1 (plist-get result :total-rules))))
       (delete-directory root t))))
+
+
 
 (ert-deftest mailx-rules-export-all-is-an-interactive-command ()
   (let ((root (make-temp-file "mailx-export-command-" t)) result)

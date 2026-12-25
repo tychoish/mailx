@@ -183,6 +183,7 @@
       (let ((status (call-process (expand-file-name invocation-name invocation-directory)
                                   nil t nil "--batch" "-Q"
                                   "-L" repo-dir
+                                  "-L" (file-name-directory (locate-library "logx"))
                                   "--eval" batch-expr)))
         (unless (zerop status)
           (ert-fail (buffer-string)))))))

@@ -3,7 +3,7 @@
 ;; Author: sam kleinman <sam@tychoish.com>
 ;; Maintainer: sam kleinman <sam@tychoish.com>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (annotated-completing-read "0.1.0"))
+;; Package-Requires: ((emacs "29.1") (logx "0.2.0") (annotated-completing-read "0.1.0"))
 ;; Keywords: mail, convenience
 ;; URL: https://github.com/tychoish/mailx
 
@@ -14,6 +14,8 @@
 ;; Call `mailx-views-setup' after mu4e has loaded.
 
 ;;; Code:
+
+(require 'logx)
 
 (require 'seq)
 (require 'subr-x)
@@ -185,7 +187,8 @@ TIER may be nil to clear the tier."
       (when (and (fboundp 'mu4e-running-p) (mu4e-running-p)
                  (fboundp 'mu4e--server-add))
         (mu4e--server-add path)))))
-  (message "%s" (if tier (format "Tier set to %s" tier) "Tier cleared")))
+  (logx-info :cat 'mailx.views
+             :msg (format "%s" (if tier (format "Tier set to %s" tier) "Tier cleared"))))
 
 ;;;###autoload
 (defun mailx-toggle-tier (tier &optional msg)
@@ -260,8 +263,9 @@ Supports `mailx-review-mode', `mu4e-headers-mode', and `mu4e-view-mode'."
     (when (and (derived-mode-p 'mu4e-headers-mode)
                (fboundp 'mu4e-search-rerun))
       (mu4e-search-rerun))))
-  (message "Tier display %s"
-           (if (mailx-views-tier-display-visible-p) "shown" "hidden")))
+  (logx-info :cat 'mailx.views
+             :msg (format "Tier display %s"
+			  (if (mailx-views-tier-display-visible-p) "shown" "hidden"))))
 
 (defvar mailx-views--saved-bookmarks nil
   "Saved bookmarks prior to `mailx-views-setup'.")

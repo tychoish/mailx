@@ -3,7 +3,7 @@
 ;; Author: sam kleinman <sam@tychoish.com>
 ;; Maintainer: sam kleinman <sam@tychoish.com>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1"))
+;; Package-Requires: ((emacs "29.1") (logx "0.2.0"))
 ;; Keywords: mail, convenience
 ;; URL: https://github.com/tychoish/mailx
 
@@ -14,6 +14,8 @@
 ;; Callers must coordinate rewriting with any process that owns the Maildir.
 
 ;;; Code:
+
+(require 'logx)
 
 (require 'mailx-rules)
 (require 'map)
@@ -681,7 +683,8 @@ The correspondent cache is refreshed from :sent-query, else `mailx-sent-query'."
      (lambda (msg)
        (setq processed (1+ processed))
        (when (zerop (% processed 10))
-         (message "mailx: classifying %d/%d" processed total))
+         (logx-debug :cat 'mailx.classify
+		     :msg (format "mailx: classifying %d/%d" processed total) :root root :processed processed :total total))
        (let ((res nil))
          (mailx-classify-message
           msg rules
@@ -703,10 +706,15 @@ The correspondent cache is refreshed from :sent-query, else `mailx-sent-query'."
                    (progn
                      (mailx-stamp-and-move path root folder tier tags coordination)
                      (setq moved (1+ moved)))
-                 (error (push (cons path (error-message-string err)) errors))))))))
+                 (error
+                  (logx-error :cat 'mailx.classify
+                              :msg (error-message-string err)
+                              :root root :path path :operation 'stamp-and-move)
+                  (push (cons path (error-message-string err)) errors))))))))
      messages)
-    (message "mailx: classified %d of %d (%d moved, %d errors)"
-             classified processed moved (length errors))
+    (logx-info :cat 'mailx.classify
+               :msg (format "mailx: classified %d of %d (%d moved, %d errors)"
+			    classified processed moved (length errors)) :root root :classified classified :processed processed :moved moved :errors errors)
     (when (and (not dry-run) (> moved 0) (map-elt options :update-index)
                (executable-find "mu"))
       (process-file "mu" nil nil nil "index"

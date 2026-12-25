@@ -1,0 +1,55 @@
+;;; test-mailx-logging.el --- Structured mail diagnostics -*- lexical-binding: t; -*-
+;;; Commentary:
+;; Check log severity, categories and context without reading or changing mail.
+;;; Code:
+(require 'ert)
+(require 'cl-lib)
+(require 'mailx-classify)
+
+(ert-deftest mailx-logging/classification-emits-context-without-message ()
+  (let ((root (make-temp-file "mailx-logging-" t))
+        (logx-default-level 'debug)
+        (logx-category-levels nil)
+        events)
+    (unwind-protect
+        (cl-letf (((symbol-function 'mailx--mu-find)
+                   (lambda (&rest _) (make-list 12 '(:subject "sample"))))
+                  ((symbol-function 'mailx--refresh-correspondents-if-stale) #'ignore)
+                  ((symbol-function 'mailx-load-correspondents) #'ignore)
+                  ((symbol-function 'mailx-classify-message)
+                   (lambda (_msg _rules callback &rest _) (funcall callback nil)))
+                  ((symbol-function 'message)
+                   (lambda (&rest _) (ert-fail "Mailx called message")))
+                  ((symbol-function 'logx--emit-event)
+                   (lambda (level category text _source data)
+                     (push (list :level level :category category :text text :data data) events))))
+          (mailx-classify-batch root '(:dry-run t))
+          (should (= (length events) 2))
+          (should (eq (plist-get (car events) :level) 'info))
+          (should (eq (plist-get (cadr events) :level) 'debug))
+          (should (eq (plist-get (car events) :category) 'mailx.classify))
+          (should (= (plist-get (plist-get (car events) :data) :processed) 12))
+          (should (equal (plist-get (plist-get (car events) :data) :root)
+                         (file-name-as-directory root))))
+      (delete-directory root t))))
+
+(ert-deftest mailx-logging/info-threshold-suppresses-progress ()
+  (let ((root (make-temp-file "mailx-logging-" t))
+        (logx-default-level 'info)
+        (logx-category-levels nil)
+        events)
+    (unwind-protect
+        (cl-letf (((symbol-function 'mailx--mu-find)
+                   (lambda (&rest _) (make-list 12 '(:subject "sample"))))
+                  ((symbol-function 'mailx--refresh-correspondents-if-stale) #'ignore)
+                  ((symbol-function 'mailx-load-correspondents) #'ignore)
+                  ((symbol-function 'mailx-classify-message)
+                   (lambda (_msg _rules callback &rest _) (funcall callback nil)))
+                  ((symbol-function 'logx--emit-event)
+                   (lambda (level &rest _) (push level events))))
+          (mailx-classify-batch root '(:dry-run t))
+          (should (equal events '(info))))
+      (delete-directory root t))))
+
+(provide 'test-mailx-logging)
+;;; test-mailx-logging.el ends here

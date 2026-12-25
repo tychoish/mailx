@@ -3,7 +3,7 @@
 ;; Author: sam kleinman <sam@tychoish.com>
 ;; Maintainer: sam kleinman <sam@tychoish.com>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (hitl "0.1.0"))
+;; Package-Requires: ((emacs "29.1") (logx "0.2.0") (hitl "0.1.0"))
 ;; Keywords: mail, convenience
 ;; URL: https://github.com/tychoish/mailx
 
@@ -16,6 +16,8 @@
 ;; registered by this module.
 
 ;;; Code:
+
+(require 'logx)
 
 (require 'hitl-plan)
 (require 'mailx-classify)
@@ -380,7 +382,8 @@ asserted; the reviewer is expected to have stopped other writers."
         (when hitl-plan-current-step
           (setf (hitl-plan-step-note hitl-plan-current-step)
                 (string-join (delq nil (list (hitl-plan-step-note hitl-plan-current-step) warning)) "\n")))
-        (message "%s" warning))
+        (logx-warn :cat 'mailx.bulk
+		   :msg (format "%s" warning)))
       result)))
 
 (defun mailx-bulk--register-ops ()

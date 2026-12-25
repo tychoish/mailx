@@ -3,7 +3,7 @@
 ;; Author: sam kleinman <sam@tychoish.com>
 ;; Maintainer: sam kleinman <sam@tychoish.com>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (hitl "0.1.0") (annotated-completing-read "0.1.0"))
+;; Package-Requires: ((emacs "29.1") (logx "0.2.0") (hitl "0.1.0") (annotated-completing-read "0.1.0"))
 ;; Keywords: mail, convenience
 ;; URL: https://github.com/tychoish/mailx
 
@@ -17,6 +17,8 @@
 ;; reviews and applies, which is where exclusive Maildir access is asserted.
 
 ;;; Code:
+
+(require 'logx)
 
 (require 'map)
 (require 'seq)
@@ -234,7 +236,8 @@ Messages whose file is gone (the mu index is stale) are dropped and counted."
             (format " [%s]" (string-join (seq-map #'car mailx-review--notices) "; "))))
     (force-mode-line-update)
     (when mailx-review--notices
-      (message "mailx: %s" (string-join (seq-map #'cdr mailx-review--notices) "; ")))
+      (logx-warn :cat 'mailx.review
+		 :msg (format "mailx: %s" (string-join (seq-map #'cdr mailx-review--notices) "; ")) :root mailx-review--root :notices mailx-review--notices))
     result))
 
 (defun mailx-review--revert (&optional _ignore-auto _noconfirm)
@@ -381,7 +384,8 @@ Accepting requires every entry to have both a tier and a folder."
       (user-error "No pending entries have a complete proposal"))
     (mailx-review-mark ready 'accepted)
     (mailx-review--render)
-    (message "Accepted %d entries" (length ready))))
+    (logx-info :cat 'mailx.review
+               :msg (format "Accepted %d entries" (length ready)))))
 
 ;;; Applying and promoting
 
@@ -430,12 +434,13 @@ Entries sharing a tier, folder and tags share one `classify' operation."
                 (map-put! entry :plan id))
               accepted)
       (mailx-review--render)
-      (message "Plan %s created with %d entries; press o to reopen it%s"
-               id (length accepted)
-               (if (mailx-bulk--mu4e-active-p mailx-review--root)
-                   ""
-                 (format "; applying moves files directly, afterwards %s"
-                         mailx-review--stale-hint)))
+      (logx-info :cat 'mailx.review
+		 :msg (format "Plan %s created with %d entries; press o to reopen it%s"
+			      id (length accepted)
+			      (if (mailx-bulk--mu4e-active-p mailx-review--root)
+				  ""
+				(format "; applying moves files directly, afterwards %s"
+					mailx-review--stale-hint))) :root mailx-review--root :plan-id id :count (length accepted))
       (hitl-plan-review plan))))
 
 (defun mailx-review-reopen-plan ()
@@ -492,8 +497,9 @@ SCOPE: address, domain, list or to."
            (intern (completing-read "Rule scope: " '("address" "domain" "list" "to") nil t)))))
   (when-let* ((rule (mailx-review-promote-entry (mailx-review--entry-at-point)
                                                 mailx-review--root scope)))
-    (message "Saved mailx rule %s; press g to reclassify the other entries"
-             (mailx-rule-id rule))))
+    (logx-info :cat 'mailx.review
+               :msg (format "Saved mailx rule %s; press g to reclassify the other entries"
+			    (mailx-rule-id rule)) :root mailx-review--root :rule-id (mailx-rule-id rule))))
 
 (defun mailx-review-view ()
   "Show the raw message file at point."

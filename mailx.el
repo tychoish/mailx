@@ -3,7 +3,7 @@
 ;; Author: sam kleinman <sam@tychoish.com>
 ;; Maintainer: sam kleinman <sam@tychoish.com>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (hitl "0.1.0") (mcpkit "0.1.0") (annotated-completing-read "0.1.0"))
+;; Package-Requires: ((emacs "29.1") (logx "0.2.0") (hitl "0.1.0") (mcpkit "0.1.0") (annotated-completing-read "0.1.0"))
 ;; Keywords: mail, convenience
 ;; URL: https://github.com/tychoish/mailx
 
@@ -14,6 +14,8 @@
 ;; cascading classification, and human-in-the-loop bulk triage for mu4e.
 
 ;;; Code:
+
+(require 'logx)
 
 (require 'map)
 (require 'seq)
@@ -609,7 +611,8 @@ current maildir."
                            (format " (e.g. %s)" (mapconcat #'identity subjects "; "))
                          "")))
           (mailx-rules-save root (append rules (list rule)))
-          (message "Saved mailx rule %s" id-name)
+          (logx-info :cat 'mailx.rules
+		     :msg (format "Saved mailx rule %s" id-name) :root root :rule-id id-name)
           rule)))))
 
 ;;;###autoload

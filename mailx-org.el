@@ -3,7 +3,7 @@
 ;; Author: sam kleinman <sam@tychoish.com>
 ;; Maintainer: sam kleinman <sam@tychoish.com>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "29.1") (org "9.6"))
+;; Package-Requires: ((emacs "29.1") (logx "0.2.0") (org "9.6"))
 ;; Keywords: mail, convenience
 ;; URL: https://github.com/tychoish/mailx
 
@@ -14,6 +14,8 @@
 ;; or search.  Call `mailx-org-setup' when this integration is wanted.
 
 ;;; Code:
+
+(require 'logx)
 
 (require 'org)
 (require 'url-util)
@@ -138,9 +140,11 @@ delivery and sync stopped, so ask once and skip it when not confirmed."
           (condition-case err
               (mailx-stamp-and-move path (mailx-current-maildir) (mailx-refile-folder msg)
                                     'read nil 'exclusive-access)
-            (error (message "mailx: could not refile captured message: %s"
-                            (error-message-string err))))
-        (message "mailx: captured message not moved; stop mail delivery and sync to refile it")))))
+            (error (logx-error :cat 'mailx.capture
+			       :msg (format "mailx: could not refile captured message: %s"
+					    (error-message-string err)) :path path)))
+        (logx-warn :cat 'mailx.capture
+		   :msg (format "mailx: captured message not moved; stop mail delivery and sync to refile it"))))))
 
 ;;;###autoload
 (defun mailx-capture-task (&optional key)
@@ -159,7 +163,8 @@ KEY is the optional `org-capture' template key."
           (setq mailx-org--pending-capture (list :path path :msg msg))
           (add-hook 'org-capture-after-finalize-hook #'mailx-org--finalize-capture)
           (org-capture nil (or key mailx-org-capture-template-key)))
-      (message "mailx: no message at point; nothing captured"))))
+      (logx-warn :cat 'mailx.capture
+		 :msg (format "mailx: no message at point; nothing captured")))))
 
 (provide 'mailx-org)
 ;;; mailx-org.el ends here
