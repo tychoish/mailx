@@ -67,14 +67,20 @@ boss matches the broad rule and the second rule never runs.
 * Common Rule Tasks
 
 - Create a rule from a message in mu4e with ~mailx-generate-refile-rule~.
-  It defaults to the sender field and prefills an exact-match regexp using
-  the sender's email address, not their display name.  Edit that regexp to
+  It prefers the list identity, then sender or recipient field, and prefills
+  an exact-match regexp using the identity or address, not a display name.  Edit that regexp to
   broaden the match (for example, to an entire domain), or choose another
   field.  It previews how many messages the rule would match before saving.
 - See which rule classifies a message, and which later rules it hides, with
   ~mailx-explain-rules~.
 - Edit the rules file directly with ~mailx-rules-find-file~.
-- Write delivery-time filters for procmail and fdm with
-  ~mailx-rules-export-all~.  Do not edit the generated files by hand.
+- Confirmed rules are already saved in ~tools/mailx-rules.eld~ under the
+  active mail root.  Open them with ~M-x mailx-rules-find-file~.  In the
+  review buffer, ~c~ promotes the selected classification to a saved rule;
+  accepting or applying a classification alone does not create a rule.
+- Write delivery-time filters with ~M-x mailx-rules-export-all~.  This exports
+  the saved rules to ~tools/mailx-generated.procmailrc~ and ~tools/fdm.conf~
+  under the active mail root, reporting unsupported rule/target pairs.
+  Do not edit the generated files by hand.
 
 Read the [[file:mailx.org][complete document]].

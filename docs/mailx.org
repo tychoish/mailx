@@ -185,15 +185,21 @@ boss matches the broad rule and the second rule never runs.
 ** Common Rule Tasks
 
 - Create a rule from a message in mu4e with ~mailx-generate-refile-rule~.
-  It defaults to the sender field and prefills an exact-match regexp using
-  the sender's email address, not their display name.  Edit that regexp to
+  It prefers the list identity, then sender or recipient field, and prefills
+  an exact-match regexp using the identity or address, not a display name.  Edit that regexp to
   broaden the match (for example, to an entire domain), or choose another
   field.  It previews how many messages the rule would match before saving.
 - See which rule classifies a message, and which later rules it hides, with
   ~mailx-explain-rules~.
 - Edit the rules file directly with ~mailx-rules-find-file~.
-- Write delivery-time filters for procmail and fdm with
-  ~mailx-rules-export-all~.  Do not edit the generated files by hand.
+- Confirmed rules are already saved in ~tools/mailx-rules.eld~ under the
+  active mail root.  Open them with ~M-x mailx-rules-find-file~.  In the
+  review buffer, ~c~ promotes the selected classification to a saved rule;
+  accepting or applying a classification alone does not create a rule.
+- Write delivery-time filters with ~M-x mailx-rules-export-all~.  This exports
+  the saved rules to ~tools/mailx-generated.procmailrc~ and ~tools/fdm.conf~
+  under the active mail root, reporting unsupported rule/target pairs.
+  Do not edit the generated files by hand.
 
 * Review Buffer
 :PROPERTIES:
@@ -209,6 +215,67 @@ the sender and the subject.  The newest mail comes first when the option
 ~mailx-review-newest-first~ is non-nil, which is the default.  At most
 ~mailx-review-limit~ messages are loaded at once; when more may remain, the mode
 line says so, as ~[newest N]~.
+
+** A Review Session from Start to Finish
+
+1. Select the mail account with ~C-c m a~, then fetch and index its mail
+   with ~C-c m u~.  Wait for the update to finish before opening review.
+2. Run ~M-x mailx-review~, or press ~r~ in the headers or message menu
+   (~C-c m h~).  The table shows proposals for the active mail root's
+   unclassified mail.  Source identifies a matching rule, a heuristic, or
+   ~none~ when no classification was found.
+3. Inspect a proposal.  Use ~n~ and ~p~ to move between lines, and ~v~ to
+   inspect the raw message.  Correct its tier with ~t~, its destination
+   with ~f~, and its optional tags with ~l~.  Select a region to edit
+   several proposals together.  A line needs both a tier and a folder
+   before it can be accepted.
+4. If future messages should receive the same treatment, save a rule with
+   ~c~.  To choose the matching scope explicitly, use ~C-u c~ or open the
+   review menu with ~?~ and press ~p s~.  Inspect the match count and any
+   warning about an earlier rule before confirming.  This step is optional
+   when handling a message only once.
+5. Press ~a~ to accept the proposal, ~s~ to skip it, or ~u~ to reset it.
+   These decisions also work on a region.  Editing an accepted proposal
+   returns it to pending, so accept it again after correcting it.
+6. Press ~x~ to turn all accepted entries into a plan.  Review the proposed
+   operations there, then approve and apply the plan to stamp tiers and
+   tags and move messages to their destinations.  A row marked planned
+   means it was placed in a plan; it does not mean the plan was applied.
+   Use ~o~ on that row to reopen its plan.
+7. Return to review and press ~g~ to load fresh proposals.  If the plan
+   applied through a running mu4e server, its index is kept current.  If it
+   moved files directly, run ~M-x mu4e-update-index~ before refreshing.
+
+Stop external delivery and sync clients before applying a plan, as described
+under Applying Accepted Lines.  Fetching, proposing, deciding, and saving a
+rule are separate steps from applying changes to mail.
+
+** What Gets Saved
+
+| Action | Result | Changes messages? |
+|--------+--------+-------------------|
+| ~t~, ~f~, ~l~ | Edit proposals in this review buffer | No |
+| ~a~, ~s~, ~u~ | Set decisions in this review buffer | No |
+| ~c~ or menu ~p s~ | Confirm and save a reusable rule | No |
+| ~x~ | Create a saved plan from all accepted entries | No |
+| Approve and apply the plan | Stamp classification and move messages | Yes |
+| ~M-x mailx-rules-export-all~ | Export saved rules as procmail/fdm configuration | No |
+
+Rules are saved under the active mail root in ~tools/mailx-rules.eld~.
+Open that file with ~M-x mailx-rules-find-file~ or review-menu ~r f~.
+Accepting or applying a message's classification does not create a rule;
+saving a rule does not accept the current proposal or apply it to messages.
+
+Review decisions belong to the current buffer.  Reclassification asks before
+discarding accept/skip decisions.  If you have just taught a rule and want to
+see its effect across the batch, press ~g~ before making the decisions you
+intend to keep, or finish planning the accepted entries first.
+
+For example, to teach mailx how to handle a newsletter, set its tier to
+~read~ and folder to ~/lists/example~.  Use ~C-u c~ and choose ~list~ if the
+message has a mailing-list identity, inspect the preview, and confirm the
+rule.  Press ~g~ to propose that classification for the other messages,
+inspect them, accept the desired entries, and press ~x~ to stage the plan.
 
 ** Review States
 
@@ -248,15 +315,28 @@ decide act on the line at point, or on every line in the region.
 
 ** Review Menu
 
-The review menu groups the same commands and adds options that change how the
-list is shown.  Option keys keep the menu open so you can adjust several.
+Press ~?~ or ~m~ inside the review buffer to open ~mailx-review-menu~.
+Single-key actions such as ~a~, ~t~ and ~x~ also work directly in the buffer.
+The sequences below are menu keys: open the menu first, then type both
+lowercase letters in order.  View-option commands keep the menu open.
 
-- T shows or hides the tier column.
-- F shows only one tier, only lines without a tier, or all lines.
-- S switches between newest first and oldest first, and reloads.
-- N changes how many messages are loaded, and reloads.
-- 1 to 5 set the line to reply, read, cursory, bulk or junk.  Pressing the
-  tier a line already has clears it.  0 steps through the tiers.
+| Menu key | Action |
+|----------+--------|
+| ~p s~ | Save the current proposal as a rule, choosing address, domain or list |
+| ~r f~ | Open the active mail root's saved rules file |
+| ~i~ | Start guided discovery of an initial ruleset |
+| ~w t~ | Show or hide the tier column |
+| ~w f~ | Filter by tier, untiered, or all entries |
+| ~w s~ | Toggle newest/oldest first and reload proposals |
+| ~w n~ | Change the sample limit and reload proposals |
+| ~1~ through ~5~ | Toggle reply, read, cursory, bulk or junk on the selected proposals |
+| ~0~ | Cycle the tier |
+
+Filtering changes which rows are visible.  It does not limit ~*~ (accept all
+ready proposals) or ~x~ (plan all accepted entries): those commands include
+entries hidden by the filter.  Return ~w f~ to all entries before checking
+the whole batch.  Changing order or limit reloads proposals and asks before
+discarding decisions, just like ~g~.
 
 ** Choosing Folders and Tags
 
@@ -269,16 +349,38 @@ lines in the buffer.  Separate several tags with a comma or a space.
 
 ** Saving a Rule from a Line
 
-Press ~c~ to save a rule that reproduces the line at point.  The rule matches the
-message's mailing list when it has one.  For a sender on a free mail provider
-listed in ~mailx-freemail-domains~ it matches the exact address, and for any
-other sender it matches the whole domain.  With a prefix argument, or ~p s~ in the
-menu, you choose address, domain or list yourself.
+Press ~c~ to save a rule that reproduces the line at point.  The rule prefers the
+message's mailing-list identity, then its exact sender address, then an exact
+recipient address when the sender is missing.  It never falls back to a
+subject.  With a prefix argument, or ~p s~ in the menu, choose address, list,
+recipient (~to~), or an explicitly broader sender domain yourself.
 
 Before saving, ~mailx~ shows how many messages the rule matches and warns when an
 earlier rule already matches this message, since that rule would win.  New
 rules are added last and existing rules are never reordered.  Press ~g~
 afterwards to reclassify the remaining lines.
+
+** Inspecting Saved Rules and Precedence
+
+Run ~M-x mailx-rules-list~ or press ~C-c m l~ to browse the active mail root's
+saved rules.  Inside review, ~r v~ opens the same view; the review menu also
+lists it.  The table shows evaluation order, rule ID, actual condition, tier,
+folder, tags, and source.  Its order is fixed to match the rules file: the
+first matching rule wins.  Use ~RET~ for full details, ~e~ to edit the saved
+file explicitly, and ~g~ to reload it.  Browsing never changes mail or rules.
+
+The save prompt now shows the actual condition before its match count.
+Subjects listed afterward are examples of matching messages; they do not
+mean the rule matches subject text.  If an earlier rule shadows the new rule,
+appending it does not change how that message is classified.  Compare the two
+conditions and outcomes in the rules view before deciding whether to edit or
+reorder rules.  No rule is automatically removed or reordered when you save.
+
+For example, a new domain rule and an earlier imported sender rule may both
+send a message to ~/shopping~ as ~cursory~ with the same tags.  Saving the new
+rule succeeds, but refreshing produces the same result because the earlier
+rule still wins.  The saved rule and the current classification are separate
+things to inspect.
 
 ** Discovering an Initial Ruleset
 
@@ -309,13 +411,38 @@ Messages whose files have disappeared are dropped when the buffer loads and
 counted in the mode line, for example ~[2 stale]~.  Run ~mu4e-update-index~ and
 press ~g~ to reload.
 
+** Viewing Diagnostics with Logx
+
+Mailx writes operational diagnostics to ~logx~, using categories beginning
+with ~mailx.~.  Run ~M-x logx-show-logs~ and press ~c~ to filter by
+~^mailx\.~.  Examples include ~mailx.classify~, ~mailx.review~,
+~mailx.rules~, ~mailx.capture~, ~mailx.bulk~, ~mailx.views~, and
+~mailx.discovery~.  Log events include context such as the mail root, rule ID,
+plan ID, counts, or the failed message path where applicable.
+
+Routine results use info level.  Per-batch progress uses debug level and is
+hidden at the default info threshold.  To investigate progress, configure
+~logx-category-levels~ with ~(mailx.classify . debug)~.  Problems requiring
+attention use warn or error level.  Logx controls storage, filtering, and any
+optional echo-area mirroring; mailx does not enable mirroring itself.
+
+Interactive questions and actionable errors remain interactive.  Review
+notices also remain visible in the mode line, so the logs complement the
+review table and saved plans.  Mu4e's own messages still belong to mu4e.
+
 ** Warnings in the Mode Line
 
 - ~[no sent query]~ means ~mailx-sent-query~ is unset, so known correspondents
   are not detected and nothing is proposed as reply.
 - ~[correspondents failed]~ means refreshing the correspondents did not work;
-  the message names the error.
-- ~[N stale]~ means N indexed messages no longer exist on disk.
+  the logx event names the error.
+- ~[N stale]~ means N indexed paths no longer exist on disk.  The messages
+  may have moved to other folders.  Mu4e's "cannot read" process-filter
+  errors can have the same cause: after applying a plan that moves files
+  directly, run ~M-x mu4e-update-index~, then press ~g~ in review.
+- "No accepted entries" means ~x~ has nothing new to plan.  Accept proposals
+  with ~a~, or use ~o~ on a planned row to reopen an existing plan.  A plan
+  reporting "complete: N done, 0 failed" succeeded.
 - ~[newest N]~ or ~[first N]~ means the limit was reached and more mail may
   remain.
 
@@ -422,11 +549,14 @@ Enable the global mode and tell ~mailx~ what you have sent:
 | mailx-sent-query                | Mu query for mail you sent                |
 | mailx-review-limit              | Messages loaded into the review buffer    |
 | mailx-review-newest-first       | Newest or oldest first                    |
-| mailx-freemail-domains          | Domains that get exact-address rules      |
+| mailx-freemail-domains          | Legacy setting; all sender proposals are exact |
 | mailx-headers-menu-key          | Key for the headers menu                  |
 | mailx-view-menu-key             | Key for the message menu                  |
 
 ** Common Tasks
+
+- Fetch mail and update the index with ~C-c m u~
+  (~mu4e-update-mail-and-index~), then use ~mailx-review~ to classify it.
 
 - Classify new mail: ~M-x mailx-review~, fix the proposals, press ~x~ and approve
   the plan.

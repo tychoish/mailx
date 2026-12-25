@@ -22,16 +22,19 @@ Enable the global mode and tell ~mailx~ what you have sent:
 #+end_src
 * Options Worth Knowing
 
-| Option                    | Purpose                                |
-|---------------------------+----------------------------------------|
-| mailx-unclassified-query  | What counts as unclassified            |
-| mailx-sent-query          | Mu query for mail you sent             |
-| mailx-review-limit        | Messages loaded into the review buffer |
-| mailx-review-newest-first | Newest or oldest first                 |
-| mailx-freemail-domains    | Domains that get exact-address rules   |
-| mailx-headers-menu-key    | Key for the headers menu               |
-| mailx-view-menu-key       | Key for the message menu               |
+| Option                    | Purpose                                        |
+|---------------------------+------------------------------------------------|
+| mailx-unclassified-query  | What counts as unclassified                    |
+| mailx-sent-query          | Mu query for mail you sent                     |
+| mailx-review-limit        | Messages loaded into the review buffer         |
+| mailx-review-newest-first | Newest or oldest first                         |
+| mailx-freemail-domains    | Legacy setting; all sender proposals are exact |
+| mailx-headers-menu-key    | Key for the headers menu                       |
+| mailx-view-menu-key       | Key for the message menu                       |
 * Common Tasks
+
+- Fetch mail and update the index with ~C-c m u~
+  (~mu4e-update-mail-and-index~), then use ~mailx-review~ to classify it.
 
 - Classify new mail: ~M-x mailx-review~, fix the proposals, press ~x~ and approve
   the plan.

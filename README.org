@@ -172,6 +172,13 @@ From a headers buffer, run ~M-x mailx-bulk-stage-current-view~ to snapshot the v
 :CUSTOM_ID: workflow-review
 :END:
 
+For a complete session and an explanation of what each action saves, see
+[[file:docs/review.org][the review workflow guide]].  Fetch and index with ~C-c m u~, open
+~mailx-review~, edit proposals, optionally save rules with ~c~, accept entries
+with ~a~, then use ~x~ to create a plan for approval and apply.  Inside review,
+press ~?~ for the menu; its options use lowercase sequences such as ~w f~
+(filter) and ~w n~ (sample limit).
+
 Run ~M-x mailx-review~, or open the mailx transient menu (~C-c m h~ in a headers or message view, or ~a~ actions), to classify unclassified mail without changing it.  From a headers buffer, /stage view as plan/ in the same menu runs ~mailx-bulk-stage-current-view~.  Press ~?~ or ~m~ in the review buffer to open ~mailx-review-menu~ for its keys, tier toggles, and options.  Each proposal appears in a table with its tier, folder, tags and source (a named rule, a heuristic, or ~none~ when no stage could classify the message).  Nothing is moved from this buffer.
 
 | Key | Action |
@@ -181,7 +188,7 @@ Run ~M-x mailx-review~, or open the mailx transient menu (~C-c m h~ in a headers
 | ~u~ / ~d~ | Reset to ~pending~, or choose an outcome (~accepted~, ~skipped~, ~pending~) via ~completing-read~. |
 | ~*~ | Accept every pending entry that already has a tier and folder. |
 | ~t~ / ~f~ / ~l~ | Set the tier, folder (with ~completing-read~), or tags of the entry at point (or region). |
-| ~c~ | Save a rule reproducing the entry.  It matches the message's mailing list when it has one, the exact sender address for a domain in ~mailx-freemail-domains~ (gmail.com and similar), else the sender's whole domain; ~C-u c~ lets you choose address, domain or list.  The confirmation shows the match count and, when an earlier rule already matches this message (first match wins), which rule shadows the new one.  Existing rules are never reordered; press ~g~ afterwards to reclassify the other entries. |
+| ~c~ | Save a rule reproducing the entry.  It prefers the message's mailing-list identity, then exact sender address, then exact recipient address; ~C-u c~ lets you choose address, list, recipient (~to~), or sender domain explicitly.  Subjects are never used as a fallback.  The confirmation shows the match count and, when an earlier rule already matches this message (first match wins), which rule shadows the new one.  Existing rules are never reordered; press ~g~ afterwards to reclassify the other entries. |
 | ~x~ | Turn accepted entries into a ~mailx~ hitl plan and open it for review. |
 | ~o~ | Reopen the hitl plan holding the planned entry at point (its id is also messaged when you press ~x~). |
 | ~v~ | View the raw message file. |
@@ -270,3 +277,11 @@ Rules also drive delivery-time filters.  ~mailx-rules-export-all~ writes ~tools/
 :END:
 
 This package is licensed under the [[https://www.gnu.org/licenses/gpl-3.0.html][GNU General Public License v3.0]].
+
+** Logging
+
+Mailx diagnostics use ~logx~ categories beginning with ~mailx.~.  Open
+~M-x logx-show-logs~ and use ~c~ to filter by ~^mailx\.~.  Results are info,
+progress is debug, and problems are warn/error.  Enable debug for
+~mailx.classify~ in ~logx-category-levels~ when investigating batch progress.
+Interactive prompts and review mode-line notices remain available.
