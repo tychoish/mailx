@@ -15,7 +15,7 @@
   (should (eq (keymap-lookup mailx-command-map "v") #'mailx-jump-to-tier))
   (should (eq (keymap-lookup mailx-command-map "s") #'mailx-bulk-stage-current-view))
   (should (eq (keymap-lookup mailx-command-map "r") #'mailx-generate-refile-rule))
-  (should (eq (keymap-lookup mailx-command-map "u") #'mailx-sync-and-classify-async))
+  (should (eq (keymap-lookup mailx-command-map "u") #'mu4e-update-mail-and-index))
   (should (eq (keymap-lookup mailx-command-map "m") #'mu4e))
   (should (eq (keymap-lookup mailx-command-map "d") #'mu4e-search-maildir))
   (should (eq (keymap-lookup mailx-command-map "b") #'mu4e-search-bookmark))

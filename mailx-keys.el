@@ -31,7 +31,7 @@
 (autoload 'mailx-headers-menu "mailx" nil t)
 (autoload 'mailx-discover-rules "mailx-discover" nil t)
 (autoload 'mailx-generate-refile-rule "mailx" nil t)
-(autoload 'mailx-sync-and-classify-async "mailx-org" nil t)
+(autoload 'mu4e-update-mail-and-index "mu4e" nil t)
 (autoload 'mailx-compose-reply "mailx" nil t)
 (autoload 'mailx-capture-task "mailx-org" nil t)
 
@@ -63,7 +63,7 @@ mailx owns the whole mail prefix."
   "r" #'mailx-generate-refile-rule
   "h" #'mailx-headers-menu
   "i" #'mailx-discover-rules
-  "u" #'mailx-sync-and-classify-async
+  "u" #'mu4e-update-mail-and-index
   "m" #'mu4e
   "d" #'mu4e-search-maildir
   "b" #'mu4e-search-bookmark
