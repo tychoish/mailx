@@ -201,7 +201,8 @@
         (listed '(:from ((:name "X" :email "x@acme.example.com")) :subject "s"
                   :list "dev.lists.example.org")))
     (should (eq (car (test-mailx-classify--scoped-rule from)) :from))
-    (should (string-match-p "@acme" (cadr (test-mailx-classify--scoped-rule from))))
+    (should (equal (cadr (test-mailx-classify--scoped-rule from))
+                   "\\`x@acme\\.example\\.com\\'"))
     (should (equal (test-mailx-classify--scoped-rule free)
                    (list :from (format "\\`%s\\'" (regexp-quote "x@gmail.com")))))
     (should (eq (car (test-mailx-classify--scoped-rule listed)) :list))))
@@ -515,6 +516,20 @@
           (should-not (member "--sortfield=date" captured))
           (should-not (member "--reverse" captured)))
       (delete-directory root t))))
+
+(ert-deftest mailx-classify-proposals-never-fall-back-to-subject ()
+  (should-error (mailx-classify-propose-rule '(:subject "Exact message") '(:tier read))
+                :type 'user-error))
+
+(ert-deftest mailx-classify-proposals-prefer-identities ()
+  (let ((message '(:from ((:email "person@vendor.example"))
+                   :to ((:email "team@example.org")) :list "news.vendor.example")))
+    (should (eq (car (mailx-rule-match (mailx-classify-propose-rule message nil))) :list))
+    (should (equal (mailx-rule-match (mailx-classify-propose-rule message nil 'to))
+                   '(:to "\\`team@example\\.org\\'"))))
+  (should (equal (mailx-rule-match
+                  (mailx-classify-propose-rule '(:to ((:email "team@example.org"))) nil))
+                 '(:to "\\`team@example\\.org\\'"))))
 
 (provide 'test-mailx-classify)
 ;;; test-mailx-classify.el ends here

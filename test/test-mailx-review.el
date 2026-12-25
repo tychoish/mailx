@@ -432,7 +432,9 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
                  "shadowed"
                  (test-mailx-review--promote-prompt
                   (list (make-mailx-rule :id 'other :match '(:from "nomatch") :tier 'junk)))))
-    (should-not (string-match-p "shadowed" (test-mailx-review--promote-prompt nil)))))
+    (should-not (string-match-p "shadowed" (test-mailx-review--promote-prompt nil)))
+    (should (string-match-p "match (:from" (test-mailx-review--promote-prompt nil)))
+    (should (string-match-p "will not override" (test-mailx-review--promote-prompt (list shadow))))))
 
 (ert-deftest mailx-review-promote-passes-scope-and-says-to-reclassify ()
   (test-mailx-review--with-buffer

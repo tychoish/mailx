@@ -29,6 +29,7 @@
 (autoload 'mailx-jump-to-tier "mailx-views" nil t)
 (autoload 'mailx-bulk-stage-current-view "mailx-bulk" nil t)
 (autoload 'mailx-headers-menu "mailx" nil t)
+(autoload 'mailx-rules-list "mailx-rules-view" nil t)
 (autoload 'mailx-discover-rules "mailx-discover" nil t)
 (autoload 'mailx-generate-refile-rule "mailx" nil t)
 (autoload 'mu4e-update-mail-and-index "mu4e" nil t)
@@ -62,6 +63,7 @@ mailx owns the whole mail prefix."
   "s" #'mailx-bulk-stage-current-view
   "r" #'mailx-generate-refile-rule
   "h" #'mailx-headers-menu
+  "l" #'mailx-rules-list
   "i" #'mailx-discover-rules
   "u" #'mu4e-update-mail-and-index
   "m" #'mu4e

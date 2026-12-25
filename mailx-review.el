@@ -422,7 +422,7 @@ Entries sharing a tier, folder and tags share one `classify' operation."
   (let ((accepted (seq-filter (lambda (entry) (eq (map-elt entry :status) 'accepted))
                               mailx-review--entries)))
     (unless accepted
-      (user-error "No accepted entries"))
+      (user-error "No accepted entries; press a to accept proposals, or o on a planned row to reopen its plan"))
     (let* ((plan (mailx-review-create-plan accepted mailx-review--root))
            (id (hitl-plan-id plan)))
       (seq-do (lambda (entry)
@@ -468,27 +468,28 @@ since the first matching rule wins and the new one is appended last."
          (shadow (mailx-classify-by-rules (map-elt entry :message) existing)))
     (let ((preview (mailx-test-rule root rule)))
       (when (yes-or-no-p
-             (format "Rule %s matches %d messages%s%s; save? "
+             (format "Rule %s: match %S -> %s, %s; matches %d messages%s%s; append and save? "
                      (mailx-rule-id rule)
+                     (mailx-rule-match rule) (mailx-rule-tier rule) (mailx-rule-folder rule)
                      (map-elt preview :count)
                      (if-let* ((subjects (map-elt preview :subjects)))
-                         (format " (e.g. %s)" (string-join subjects "; "))
+                         (format " (example subjects of matching messages: %s)" (string-join subjects "; "))
                        "")
                      (if shadow
-                         (format ", but is shadowed by rule %s for this message"
-                                 (mailx-rule-id shadow))
+                         (format "; shadowed by rule %s for this message: it wins first (%s, %s); appending will not override it"
+                                 (mailx-rule-id shadow) (mailx-rule-tier shadow) (mailx-rule-folder shadow))
                        "")))
         (mailx-rules-add root rule)
         rule))))
 
 (defun mailx-review-promote (&optional scope)
   "Save a rule reproducing the proposal at point.
-The rule matches the message's list, else its sender's address or domain
+The rule matches the message's list, else its sender or recipient address
 \(see `mailx-classify-propose-rule').  With a prefix argument, choose
-SCOPE: address, domain or list."
+SCOPE: address, domain, list or to."
   (interactive
    (list (when current-prefix-arg
-           (intern (completing-read "Rule scope: " '("address" "domain" "list") nil t)))))
+           (intern (completing-read "Rule scope: " '("address" "domain" "list" "to") nil t)))))
   (when-let* ((rule (mailx-review-promote-entry (mailx-review--entry-at-point)
                                                 mailx-review--root scope)))
     (message "Saved mailx rule %s; press g to reclassify the other entries"
@@ -564,7 +565,8 @@ SCOPE: address, domain or list."
     ("c" "Promote to rule" mailx-review-promote)
     ("i" "Discover initial rules..." mailx-discover-rules)
     ("p s" "Promote (choose scope)..." mailx-review-promote-choose-scope)
-    ("r f" "Open rules file" mailx-rules-find-file)]
+    ("r f" "Open rules file" mailx-rules-find-file)
+    ("r v" "Browse saved rules" mailx-rules-list)]
    ["View & Options"
     ("v" "View raw message" mailx-review-view)
     ("w t" mailx-views-toggle-tier-display
@@ -605,6 +607,9 @@ SCOPE: address, domain or list."
   "t" #'mailx-review-set-tier
   "f" #'mailx-review-set-folder
   "l" #'mailx-review-set-tags
+  "i" #'mailx-discover-rules
+  "r v" #'mailx-rules-list
+  "r f" #'mailx-rules-find-file
   "c" #'mailx-review-promote
   "x" #'mailx-review-apply
   "o" #'mailx-review-reopen-plan

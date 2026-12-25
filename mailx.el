@@ -153,7 +153,6 @@ YEARS defaults to `mailx-compose-complete-years'."
 (defconst mailx--refile-matchable-fields
   '((:from . address)
     (:to . address)
-    (:subject . string)
     (:maildir . string)
     (:list . string))
   "Alist of mu4e message fields available for refile rule generation.")
@@ -551,7 +550,7 @@ Address fields use email addresses, never contact display names."
 ;;;###autoload
 (defun mailx-generate-refile-rule (&optional msg)
   "Create a declarative refile rule from MSG or the current message.
-Default to the sender address and prefill an editable exact-match regexp.
+Prefer the list identity, then sender, and prefill an editable exact regexp.
 Address fields use email addresses rather than display names.  Broaden the
 regexp as needed, then preview matches before confirming persistence in the
 current maildir."
@@ -565,7 +564,12 @@ current maildir."
                            (mailx--field-display-value msg (car entry))))
                    mailx--refile-matchable-fields))
          (field-name (annotated-completing-read
-                      candidates :prompt "Match field: " :require-match t :default ":from"))
+                      candidates :prompt "Match field: " :require-match t
+                      :default (cond
+                                ((let ((value (mu4e-message-field msg :list)))
+                                   (and (stringp value) (not (string-empty-p value)))) ":list")
+                                ((mu4e-message-field msg :from) ":from")
+                                (t ":to"))))
          (field (intern field-name))
          (regex (read-string
                  (format "Regex (current: %s): "
@@ -789,7 +793,8 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
     ("g" "Generate refile rule..." mailx-generate-refile-rule)
     ("d" "Discover rules..." mailx-discover-rules)
     ("e" "Explain matching rules" mailx-explain-rules)
-    ("f" "Open rules file" mailx-rules-find-file)]
+    ("f" "Open rules file" mailx-rules-find-file)
+    ("l" "Browse saved rules" mailx-rules-list)]
    ["Bulk & Org"
     ("b" "Stage view as plan" mailx-bulk-stage-current-view)
     ("m" "Stage mark-read plan" mailx-bulk-mark-view-read)
@@ -828,7 +833,8 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
     ("d" "Discover rules..." mailx-discover-rules)
     ("e" "Explain matching rules" mailx-explain-rules)
     ("r" "Review classifications" mailx-review-from-mu4e)
-    ("f" "Open rules file" mailx-rules-find-file)]
+    ("f" "Open rules file" mailx-rules-find-file)
+    ("l" "Browse saved rules" mailx-rules-list)]
    ["Views & Help"
     ("j" "Jump to tier..." mailx-jump-to-tier)
     ("a" "Switch account..." mailx-select-account)

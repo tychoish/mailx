@@ -586,20 +586,19 @@ or destination.  This function cannot lock out delivery or sync clients."
 (defcustom mailx-freemail-domains
   '("gmail.com" "googlemail.com" "outlook.com" "hotmail.com" "yahoo.com"
     "icloud.com" "proton.me" "protonmail.com")
-  "Domains shared by many unrelated senders.
-`mailx-classify-propose-rule' proposes an exact-address rule for these
-rather than one covering the whole domain."
+  "Legacy freemail-domain list, retained for configuration compatibility.
+Rule proposals now use exact sender addresses for all domains."
   :type '(repeat string)
   :group 'mailx-classify)
 
 (defun mailx-classify-propose-rule (message classification &optional scope)
   "Propose a candidate `mailx-rule' struct for MESSAGE based on CLASSIFICATION.
-SCOPE is `list', `address' or `domain' and selects what the rule matches.
-It defaults to `list' when MESSAGE has a :list value, `address' when the
-sender's domain is in `mailx-freemail-domains', else `domain'; without a
-sender the subject is matched.  An unusable SCOPE signals a `user-error'."
+SCOPE is `list', `address', `to' or `domain'.  Prefer a mailing list,
+then an exact sender address, then an exact recipient address.  Domain
+matching requires an explicit scope; subjects are never used as a fallback.
+An unusable scope or missing identity headers signals a `user-error'."
   (let* ((sender (car (mailx--sender-addresses (map-elt message :from))))
-         (subject (map-elt message :subject))
+         (recipient (car (mailx--sender-addresses (map-elt message :to))))
          (domain (and sender (cadr (split-string sender "@"))))
          (list-id (let ((value (map-elt message :list)))
                     (and (stringp value) (not (string-empty-p value)) value)))
@@ -607,23 +606,25 @@ sender the subject is matched.  An unusable SCOPE signals a `user-error'."
          (scope (or scope
                     (cond
                      (list-id 'list)
-                     ((member domain mailx-freemail-domains) 'address)
-                     (t 'domain))))
+                     (sender 'address)
+                     (recipient 'to)
+                     (t (user-error "No mailing list, sender or recipient address; cannot propose a rule")))))
          (anchored (lambda (text) (format "\\`%s\\'" (regexp-quote text))))
          (match (cond
-                 ((not (memq scope '(list address domain)))
+                 ((not (memq scope '(list address to domain)))
                   (user-error "Unknown rule scope: %S" scope))
                  ((and (eq scope 'list) list-id)
                   (list :list (funcall anchored list-id)))
                  ((and (eq scope 'address) sender)
                   (list :from (funcall anchored sender)))
+                 ((and (eq scope 'to) recipient)
+                  (list :to (funcall anchored recipient)))
                  ((and (eq scope 'domain) domain)
                   (list :from (format "@%s\\'" (regexp-quote domain))))
                  (explicit
                   (user-error "Message has no %s to build a %s rule from"
-                              (if (eq scope 'list) "list header" "sender") scope))
-                 (subject (list :subject (regexp-quote subject)))
-                 (t (error "Cannot propose rule without sender or subject"))))
+                              (pcase scope ('list "list header") ('to "recipient") (_ "sender")) scope))
+                 (t (user-error "No usable list, sender or recipient address"))))
          (id (intern (format "prop-%s-%s"
                              (if (eq (car match) :list)
                                  (replace-regexp-in-string "[^[:alnum:]]+" "-" list-id)
