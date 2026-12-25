@@ -528,17 +528,33 @@ Ignores the message mu4e passes to actions."
      ((null val) "(none)")
      ((and (listp val) (consp (car val)))
       (mapconcat (lambda (ct)
-                   (or (mu4e-contact-name ct)
-                       (mu4e-contact-email ct)
-                       "?"))
+                   (if (memq field '(:from :to))
+                       (or (mu4e-contact-email ct) "?")
+                     (or (mu4e-contact-name ct)
+                         (mu4e-contact-email ct)
+                         "?")))
                  val ", "))
      ((stringp val) val)
      (t (format "%S" val)))))
 
+(defun mailx--field-match-regexp (msg field)
+  "Return an editable exact-match regexp for FIELD in MSG.
+Address fields use email addresses, never contact display names."
+  (let ((value (mu4e-message-field msg field)))
+    (cond
+     ((null value) "")
+     ((and (memq field '(:from :to)) (listp value))
+      (when-let* ((addresses (delq nil (seq-map #'mu4e-contact-email value))))
+        (concat "\\`" (regexp-opt addresses) "\\'")))
+     (t (concat "\\`" (regexp-quote (mailx--field-display-value msg field)) "\\'")))))
+
 ;;;###autoload
 (defun mailx-generate-refile-rule (&optional msg)
   "Create a declarative refile rule from MSG or the current message.
-Preview matching messages before confirming persistence in the current maildir."
+Default to the sender address and prefill an editable exact-match regexp.
+Address fields use email addresses rather than display names.  Broaden the
+regexp as needed, then preview matches before confirming persistence in the
+current maildir."
   (interactive)
   (let* ((msg (or msg (mu4e-message-at-point)
                   (user-error "No message at point")))
@@ -549,11 +565,12 @@ Preview matching messages before confirming persistence in the current maildir."
                            (mailx--field-display-value msg (car entry))))
                    mailx--refile-matchable-fields))
          (field-name (annotated-completing-read
-                      candidates :prompt "Match field: " :require-match t))
+                      candidates :prompt "Match field: " :require-match t :default ":from"))
          (field (intern field-name))
          (regex (read-string
                  (format "Regex (current: %s): "
-                         (mailx--field-display-value msg field))))
+                         (mailx--field-display-value msg field))
+                 (mailx--field-match-regexp msg field)))
          (folder (read-string "Refile to folder: " mailx-archive-folder))
          (tier-name (annotated-completing-read
                      (seq-map (lambda (tier) (cons (symbol-name tier) nil))
