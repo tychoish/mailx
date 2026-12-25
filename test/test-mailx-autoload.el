@@ -10,7 +10,7 @@
   (let ((directory (make-temp-file "mailx-autoload-" t)))
     (unwind-protect
         (progn
-          (copy-file (locate-library "mailx-server")
+          (copy-file (locate-library "mailx-server.el")
                      (expand-file-name "mailx-server.el" directory))
           (loaddefs-generate directory (expand-file-name "loaddefs.el" directory))
           (load (expand-file-name "loaddefs.el" directory) nil t)
