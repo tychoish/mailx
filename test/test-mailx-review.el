@@ -51,7 +51,8 @@
 (defun test-mailx-review--load-with (extra)
   "Load a review buffer whose batch result also has EXTRA keys.
 Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
-  (let ((messages nil))
+  (let ((messages nil)
+        (mailx-staging-folders nil))
     (with-temp-buffer
       (cl-letf (((symbol-function 'mailx-classify-batch)
                  (lambda (&rest args) (append (apply #'test-mailx-review--batch args) extra)))

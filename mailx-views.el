@@ -151,6 +151,12 @@ When ALLOW-CLEAR is non-nil, allow choosing \"none\" and return nil."
       (mu4e-search (mailx-views-tier-query (intern choice))))))
 
 ;;;###autoload
+(defun mailx-jump-staging ()
+  "Show everything still in staging folders, including classified mail."
+  (interactive)
+  (mu4e-search (mailx-staging-query)))
+
+;;;###autoload
 (defun mailx-jump-unclassified ()
   "Search unclassified messages in the current mu4e database."
   (interactive)

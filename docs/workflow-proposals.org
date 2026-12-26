@@ -2,6 +2,10 @@
 
 * Keep Staging Mail Visible Until It Has Moved
 
+Implemented: ~mailx-staging-folders~, ~mailx-jump-staging~, the review
+staging count and confirmation, and optional ~mailx-tier-folders~ defaults.
+The original proposal below records the intent.
+
 Add an explicit staging-folder policy for users who want ~/inbox~ and ~/prof~
 to become empty.  Today the [[file:../mailx-classify.el][unclassified query]] excludes tiered messages and
 batch classification falls back to their current folder, while

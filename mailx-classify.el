@@ -41,6 +41,41 @@ if desired."
   :type 'string
   :group 'mailx-classify)
 
+(defcustom mailx-staging-folders '("/inbox" "/prof")
+  "Maildirs to clear during sorting, relative to the active mail root."
+  :type '(repeat string)
+  :group 'mailx-classify)
+
+(defcustom mailx-tier-folders nil
+  "Fallback destination per tier when a classifier supplies no folder.
+Explicit rule or thread destinations take precedence."
+  :type '(alist :key-type symbol :value-type string)
+  :group 'mailx-classify)
+
+(defun mailx-staging-folder-p (folder)
+  "Return non-nil when FOLDER is one of `mailx-staging-folders'."
+  (and (stringp folder)
+       (member (string-remove-suffix "/" folder) mailx-staging-folders)))
+
+(defun mailx-staging-query (&optional unclassified)
+  "Return a mu query for all staging mail, including tiered messages.
+With UNCLASSIFIED, exclude all existing attention tiers."
+  (unless mailx-staging-folders
+    (user-error "Configure mailx-staging-folders first"))
+  (let ((query (format "(%s)" (mapconcat
+                              (lambda (folder)
+                                (unless (and (stringp folder)
+                                             (string-prefix-p "/" folder)
+                                             (not (string-match-p "[[:cntrl:]]" folder)))
+                                  (user-error "Invalid staging folder: %S" folder))
+                                (format "maildir:%S" folder))
+                              mailx-staging-folders " OR "))))
+    (if unclassified
+        (format "%s AND NOT (%s)" query
+                (mapconcat (lambda (tier) (format "tag:\"tier:%s\"" tier))
+                           mailx-attention-tiers " OR "))
+      query)))
+
 (defcustom mailx-correspondents-filename "tools/mailx-correspondents.eld"
   "Path relative to mail root for correspondent address cache."
   :type 'string
@@ -688,7 +723,9 @@ The correspondent cache is refreshed from :sent-query, else `mailx-sent-query'."
          (when res
            (setq classified (1+ classified))
            (let ((path (map-elt msg :path))
-                 (folder (or (map-elt res :folder) (map-elt msg :maildir)))
+                 (folder (or (map-elt res :folder)
+                             (map-elt mailx-tier-folders (map-elt res :tier))
+                             (map-elt msg :maildir)))
                  (tier (map-elt res :tier))
                  (tags (map-elt res :tags)))
              (push (list :path path :folder folder :tier tier :tags tags

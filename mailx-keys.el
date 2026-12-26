@@ -26,6 +26,7 @@
 (autoload 'mu4e-compose-context-switch "mu4e-compose" nil t)
 
 (autoload 'mailx-select-account "mailx" nil t)
+(autoload 'mailx-jump-staging "mailx-views" nil t)
 (autoload 'mailx-jump-to-tier "mailx-views" nil t)
 (autoload 'mailx-bulk-stage-current-view "mailx-bulk" nil t)
 (autoload 'mailx-headers-menu "mailx" nil t)
@@ -59,6 +60,7 @@ Holds the mailx triage commands and the raw mu4e entry points, so
 mailx owns the whole mail prefix."
   "x" #'mailx-execute-extended-command
   "a" #'mailx-select-account
+  "o" #'mailx-jump-staging
   "v" #'mailx-jump-to-tier
   "s" #'mailx-bulk-stage-current-view
   "r" #'mailx-generate-refile-rule

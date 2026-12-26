@@ -790,6 +790,7 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
    ["Views & Accounts"
     ("j" "Jump to tier..." mailx-jump-to-tier)
     ("u" "Unclassified view" mailx-jump-unclassified)
+    ("s" "Audit staging folders" mailx-jump-staging)
     ("a" "Switch account..." mailx-select-account)]]
   [["Classify & Rules"
     ("r" "Review classifications" mailx-review-from-mu4e)

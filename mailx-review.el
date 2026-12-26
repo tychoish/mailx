@@ -56,6 +56,11 @@
   :type 'boolean
   :group 'mailx-review)
 
+(defcustom mailx-review-confirm-staging t
+  "Ask before accepting proposals whose destination is still in staging."
+  :type 'boolean
+  :group 'mailx-review)
+
 (defvar-local mailx-review--root nil
   "Mail root whose proposals the current review buffer shows.")
 
@@ -249,6 +254,9 @@ Messages whose file is gone (the mu index is stale) are dropped and counted."
                     ((eq (car-safe correspondents) 'error)
                      (cons "correspondents failed"
                            (format "Refreshing correspondents failed: %s" (cdr correspondents)))))
+                   (when-let* ((staging (mailx-review--staging-entries mailx-review--entries)))
+                     (cons (format "%d staging" (length staging))
+                           "Some destinations remain in staging; choose folders or confirm intentional retention"))
                    (when (> stale 0)
                      (cons (format "%d stale" stale)
                            (format "Dropped %d messages whose files no longer exist; %s"
@@ -358,9 +366,15 @@ pending so every accepted entry matches what was reviewed."
     ("pending" . "Reset to pending review"))
   "Review outcomes offered by `mailx-review-set-outcome'.")
 
-(defun mailx-review-mark (entries status)
+(defun mailx-review--staging-entries (entries)
+  "Return ENTRIES whose proposed destination is still in staging."
+  (seq-filter (lambda (entry) (mailx-staging-folder-p (map-elt entry :folder)))
+              entries))
+
+(defun mailx-review-mark (entries status &optional confirm-staging)
   "Set the review STATUS of ENTRIES to `accepted', `skipped', or `pending'.
-Accepting requires every entry to have both a tier and a folder."
+Accepting requires every entry to have both a tier and a folder.
+With CONFIRM-STAGING, ask before intentionally keeping mail in staging."
   (mailx-review--check-editable entries)
   (unless (memq status '(accepted skipped pending))
     (user-error "Unknown review outcome: %S" status))
@@ -369,6 +383,11 @@ Accepting requires every entry to have both a tier and a folder."
                          (not (and (map-elt entry :tier) (map-elt entry :folder))))
                        entries))
     (user-error "Set a tier and folder before accepting"))
+  (when (and (eq status 'accepted) confirm-staging mailx-review-confirm-staging)
+    (when-let* ((staging (mailx-review--staging-entries entries)))
+      (unless (yes-or-no-p
+               (format "Keep %d messages in staging after classification? " (length staging)))
+        (user-error "Choose a destination outside staging before accepting"))))
   (seq-do (lambda (entry) (map-put! entry :status status)) entries)
   entries)
 
@@ -378,7 +397,7 @@ Accepting requires every entry to have both a tier and a folder."
   (let ((choice (annotated-completing-read
                  mailx-review--outcomes
                  :prompt "Review outcome: " :require-match t)))
-    (mailx-review-mark (mailx-review--targets) (intern choice))
+    (mailx-review-mark (mailx-review--targets) (intern choice) t)
     (mailx-review--render)
     (forward-line 1)))
 
@@ -392,7 +411,7 @@ Accepting requires every entry to have both a tier and a folder."
 (defun mailx-review-accept ()
   "Accept the proposal at point, or in the region, and move on."
   (interactive)
-  (mailx-review-mark (mailx-review--targets) 'accepted)
+  (mailx-review-mark (mailx-review--targets) 'accepted t)
   (mailx-review--render)
   (forward-line 1))
 
@@ -413,7 +432,7 @@ Accepting requires every entry to have both a tier and a folder."
                            mailx-review--entries)))
     (unless ready
       (user-error "No pending entries have a complete proposal"))
-    (mailx-review-mark ready 'accepted)
+    (mailx-review-mark ready 'accepted t)
     (mailx-review--render)
     (logx-info :cat 'mailx.review
                :msg (format "Accepted %d entries" (length ready)))))

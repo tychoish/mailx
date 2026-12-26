@@ -115,7 +115,20 @@ Implementation: [[file:../mailx-review.el][mailx-review.el]],
 operation.  Execution keys belong to ~hitl-plan-mode~ in the hitl package.
 * Check That the Staging Folders Are Empty
 
-Search in mu4e for all messages still in the staging folders:
+Run ~M-x mailx-jump-staging~, use ~C-c m o~, or choose ~s~ in the headers
+menu.  This audits ~mailx-staging-folders~, which defaults to ~/inbox~ and
+~/prof~, including tiered messages.  Review shows a staging count and asks
+before accepting destinations that remain there.  Confirm only when you
+intend to keep those messages in staging.
+
+For suggestions without a destination, configure optional defaults such as:
+
+#+begin_src emacs-lisp
+  (setq mailx-tier-folders '((bulk . "/lists") (cursory . "/archive")))
+#+end_src
+
+Explicit rule and thread destinations take precedence.  Without a configured
+default, choose the destination yourself.  To audit manually, search in mu4e for all messages still in the staging folders:
 
 #+begin_example
   (maildir:/inbox OR maildir:/prof)
