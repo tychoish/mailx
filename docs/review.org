@@ -58,8 +58,10 @@ Open that file with ~M-x mailx-rules-find-file~ or review-menu ~r f~.
 Accepting or applying a message's classification does not create a rule;
 saving a rule does not accept the current proposal or apply it to messages.
 
-Review decisions belong to the current buffer.  Reclassification asks before
-discarding accept/skip decisions.  If you have just taught a rule and want to
+Review decisions belong to the current buffer.  Reclassification preserves
+manual tier, folder and tag edits for messages still in the batch and asks
+before resetting accept/skip decisions.  A failed refresh restores the
+previous review.  If you have just taught a rule and want to
 see its effect across the batch, press ~g~ before making the decisions you
 intend to keep, or finish planning the accepted entries first.
 

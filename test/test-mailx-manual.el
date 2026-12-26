@@ -19,7 +19,7 @@
   "The Org source of the mailx manual.")
 
 (ert-deftest mailx-manual-guides-match-the-source ()
-  (should (= 6 (length (org-docsgen-export-guides test-mailx-manual--file t)))))
+  (should (= 7 (length (org-docsgen-export-guides test-mailx-manual--file t)))))
 
 (defun test-mailx-manual--texinfo ()
   "Return the Texinfo export of the manual as a string."

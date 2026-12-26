@@ -118,7 +118,9 @@ first one that gives a tier.
 Stage one is deterministic and local.  In order:
 
 1. The first matching rule in the rules file.
-2. A sender you have unsubscribed from becomes ~junk~.
+2. A sender explicitly supplied in the single-message API's ~:unsubscribed~
+   option becomes ~junk~.  Normal batch review doesn't load the local sender
+   record file yet.  See Sort Mail Once for the distinction.
 3. The tier, folder and tags of the nearest parent message in the thread.  A
    parent you sent counts as ~reply~.
 4. A known correspondent becomes ~reply~.
@@ -201,6 +203,244 @@ boss matches the broad rule and the second rule never runs.
   under the active mail root, reporting unsupported rule/target pairs.
   Do not edit the generated files by hand.
 
+* Sort Mail Once
+:PROPERTIES:
+:EXPORT_FILE_NAME: sort-once.org
+:END:
+
+Use ~mailx-review~ to teach routing rules and apply them to a batch, then
+read the result through the attention views.  Applied messages carry a tier
+in their ~X-Label~ header, so the unclassified queue stops offering them after
+the index catches up.  A saved rule proposes the same treatment for later
+matching messages.
+
+For a workflow that empties ~/inbox~ and ~/prof~, every accepted proposal
+also needs a destination outside those folders.  A tier alone doesn't move
+mail out of staging.  Built-in suggestions often keep the original folder,
+so check the Folder column before accepting them.
+
+The current package supports reviewed sorting and reusable rules.  It does
+not run saved rules automatically after a fetch, and its bulk operation
+called unsubscribe records a sender locally without sending a request.
+The sections below distinguish those behaviors.
+
+** Select the Mail You Want to Sort
+
+The ~C-c m a~, ~C-c m u~ and ~C-c m s~ shortcuts below assume your config
+binds ~mailx-command-map~ under ~C-c m~.  If it doesn't, add this to your
+mailx package's configuration, or use the command names instead:
+
+#+begin_src emacs-lisp
+(keymap-global-set "C-c m" mailx-command-map)
+#+end_src
+
+Select the account with ~M-x mailx-select-account~ (~C-c m a~), fetch and
+index with ~M-x mu4e-update-mail-and-index~ (~C-c m u~), and wait for the
+update to finish.  Folder names here are mu maildirs relative to the
+active account's mail root.  Confirm their spelling with
+~M-x mu4e-search-maildir~ before using this example.
+
+Put this setting in your mailx package configuration to review only untiered
+messages in ~/inbox~ or ~/prof~.  Keep the tier exclusion when narrowing the
+query, otherwise already classified messages will be offered again.
+
+#+name: sort-once-queue-query
+#+begin_src emacs-lisp
+(setq mailx-unclassified-query
+      (concat "(maildir:/inbox OR maildir:/prof) AND "
+              "NOT (tag:\"tier:reply\" OR tag:\"tier:read\" OR "
+              "tag:\"tier:cursory\" OR tag:\"tier:bulk\" OR tag:\"tier:junk\")"))
+#+end_src
+
+This option governs the Unclassified bookmark, ~mailx-review~,
+~mailx-classify-batch~ and the MCP unclassified listing.  It doesn't change
+mail or affect the ordinary attention-tier views.  To work on a smaller
+part, add a sender, date or subject constraint while preserving the tier
+exclusion, or lower ~mailx-review-limit~ through review menu ~? w n~.
+
+Set ~mailx-sent-query~ to your account's sent-mail query, for example
+~maildir:/sent~, if you want suggestions based on people you've written to.
+It has no default.  An unset query produces the review notice
+~[no sent query]~ but does not prevent rule matching or manual sorting.
+
+Implementation: [[file:../mailx-classify.el][mailx-classify.el]], options
+~mailx-unclassified-query~ and ~mailx-sent-query~, and
+[[file:../mailx-views.el][mailx-views.el]], ~mailx-jump-unclassified~.
+
+** Teach a Rule and Apply All or Part of a Batch
+
+A newsletter is a useful first example because a list rule handles several
+senders for the same list.  The sequence below also works for an exact sender.
+
+1. Run ~M-x mailx-review~.  Use ~n~ and ~p~ to navigate and ~v~ to read the
+   raw message.  Source ~rule:ID~ means a saved rule matched, ~heuristic~
+   means a suggestion, and ~none~ needs a manual decision.
+2. On the newsletter, use ~t~ to choose ~bulk~ or ~read~, ~f~ to choose
+   ~/lists/example~, and optionally ~l~ for tags.  The folder must start
+   with a slash.  For this workflow, don't leave it at ~/inbox~ or ~/prof~.
+   Tier and folder are separate choices.
+3. Press ~c~ to preview and save a reusable rule.  It prefers list identity,
+   then exact sender, then exact recipient if there is no sender.  Use
+   ~C-u c~ to choose address, list, recipient or domain yourself.  Read the
+   match count and any shadowing warning before confirming.  The first
+   matching rule wins and a new rule is appended after existing rules.
+4. Press ~g~ to apply the saved rule to the other proposals.  Refresh retains
+   manual tier, folder and tag edits for messages still in this batch.  It
+   asks before resetting accept and skip decisions.  A failed refresh
+   restores the previous review.  These edits live in the review buffer,
+   so save rules or create a plan before closing it.
+5. Check destinations, then press ~a~ on each proposal you want to apply,
+   or select a region and press ~a~.  Leave other proposals pending or
+   press ~s~ to skip them for this session.  Editing an accepted proposal
+   returns it to pending and it needs accepting again.
+6. Press ~x~ to save a plan containing only accepted proposals.  Nothing has
+   moved yet.  In the plan buffer inspect its targets and operations, then
+   use ~c~, ~x~ or ~C-c C-c~ to execute it.  Follow any prompts and check
+   that its steps finish successfully.  Pressing ~o~ on a planned review
+   row reopens that plan.
+7. After applying, return to review and press ~g~.  When files were moved
+   directly rather than through a running mu4e server, run
+   ~M-x mu4e-update-index~ first.  Successful classifications now disappear
+   from the queue.  Unaccepted messages remain available for the next batch.
+
+Review menu ~? w f~ filters the displayed proposals by tier.  This is useful
+for inspecting newsletter suggestions together, but ~*~ still accepts every
+ready pending proposal, including hidden ones, and ~x~ stages every accepted
+proposal.  Clear the display filter before using those whole-batch commands.
+
+A skipped message isn't finished: its skip decision is local to the buffer
+and it can return after refresh.  Accepting isn't finished either: only
+applying the classification plan writes the tier and moves the message.
+Saving a rule with ~c~ teaches future matching but doesn't accept or apply
+any proposal.
+
+Before applying a plan, stop external delivery and sync writers.  With a
+running mu4e server for the root, mailx applies through it and keeps the index
+current.  Otherwise it changes files directly.  Plans save progress per step
+and may partially succeed: inspect failed steps before retrying.
+
+Implementation: [[file:../mailx-review.el][mailx-review.el]],
+~mailx-review-edit~, ~mailx-review-promote-entry~, ~mailx-review-apply~ and
+~mailx-review--load~, and [[file:../mailx-bulk.el][mailx-bulk.el]], the ~classify~
+operation.  Execution keys belong to ~hitl-plan-mode~ in the hitl package.
+
+** Check That the Staging Folders Are Empty
+
+Search in mu4e for all messages still in the staging folders:
+
+#+begin_example
+(maildir:/inbox OR maildir:/prof)
+#+end_example
+
+This audit deliberately includes messages that already have tiers.  The
+unclassified queue can be empty while tiered messages remain in either
+folder, for example after accepting a heuristic suggestion that kept its
+original folder or setting a tier directly from mu4e.
+
+For those leftovers, use a focused mu4e search, then
+~M-x mailx-bulk-stage-current-view~ or ~C-c m s~ to stage every displayed
+message.  In the plan buffer, press ~a~ to add the ~refile~ operation and
+choose a destination outside staging.  Inspect the targets and execute the
+plan.  Refiling preserves existing tiers.  If the search includes untiered
+mail, add ~classify~ instead when you also want to assign its tier and tags.
+
+The snapshot includes every message in that headers buffer, not just marked
+messages.  Narrow the search before staging.  Reindex after direct changes
+and repeat the staging-folder search until only intentionally retained mail
+remains.
+
+Implementation: [[file:../mailx-bulk.el][mailx-bulk.el]],
+~mailx-bulk-stage-current-view~ and its ~refile~ and ~classify~ operations.
+
+** Reuse Rules for Later Mail
+
+The next time you fetch, open review again.  Saved rules under the active
+root's ~tools/mailx-rules.eld~ provide the same tier, destination and tags to
+new matching messages.  Inspect, accept and apply them, without teaching the
+same sender or list again.  Applying a rule doesn't make subsequent changes
+to the rule retroactive: previously tiered messages stay out of the default
+queue.
+
+For routing before mail reaches the review queue, run
+~M-x mailx-rules-export-all~ to generate ~tools/mailx-generated.procmailrc~
+and ~tools/fdm.conf~.  Inspect the return value's ~:skipped~ rules and the
+output, then connect the appropriate output to a delivery agent you already
+use.  Exporting doesn't install or run either agent.  A fetch or sync command
+such as mbsync doesn't invoke these generated filters by itself.
+
+Exported behavior has limits: some conditions cannot be translated, and
+trash destinations or a folderless junk tier generate discard actions in
+these exporters.  Review those rules before activating delivery filters.
+The reviewed Maildir workflow above moves to the specified folder.
+
+Implementation: [[file:../mailx-rules.el][mailx-rules.el]],
+~mailx-rules-export-all~, ~mailx--rule-to-procmail~ and ~mailx--rule-to-fdm~.
+
+** Start an Unsubscribe Request
+
+In a mu4e message view, open the message menu with ~C-c m h~ and press ~u~,
+or run ~M-x mailx-unsubscribe~.  The command reads ~List-Unsubscribe~, prefers
+a ~mailto:~ method, and opens a compose buffer with the supplied address,
+subject and body.  Review and send that draft.  If only a website is offered,
+it opens the website for you to complete its process.  With a prefix
+argument, ~C-u M-x mailx-unsubscribe~, choose among the advertised methods.
+
+This starts a request.  It doesn't send mail, issue a one-click HTTP POST,
+confirm that the provider removed you, record a local unsubscribe decision,
+or refile the current message.  A missing ~List-Unsubscribe~ header produces
+an error even if the message has a ~List-Id~.
+
+The key depends on where you are:
+
+| Context | Meaning of ~u~ |
+|---------+----------------|
+| mu4e message menu, after ~C-c m h~ | Start unsubscribe request |
+| mu4e headers menu, after ~C-c m h~ | Open unclassified view |
+| mu4e headers buffer with mailx bindings | Mark unread |
+| mailx review buffer | Reset proposal to pending |
+
+In a bulk plan, press ~a~ and choose the operation named ~unsubscribe~.
+Its ~[u]~ annotation isn't a direct plan-buffer key binding.  This operation
+only writes senders to
+~tools/mailx-unsubscribed.eld~.  It doesn't contact mailing lists, and normal
+batch classification currently doesn't read this file.  A caller can pass
+~:unsubscribed~ to ~mailx-classify-message~, which proposes junk for those
+senders unless an explicit rule wins first.  There is no existing batch
+command that requests real unsubscribes for several selected lists.
+
+To handle several subscriptions today, open one representative message per
+list in mu4e and repeat the message-menu command, completing each draft or
+website.  Use review rules to route the current backlog separately.  The
+~block-sender~ plan operation creates an exact-address junk rule and trashes
+the target, which is useful for local filtering but also doesn't unsubscribe.
+
+Implementation: [[file:../mailx.el][mailx.el]], ~mailx-unsubscribe~ and the
+headers and message menus, [[file:../mailx-keys.el][mailx-keys.el]], and
+[[file:../mailx-bulk.el][mailx-bulk.el]], ~mailx-bulk--unsubscribe-apply~.
+
+** Suggested Sorting and Remaining Improvements
+
+Rules provide the most complete suggestions because they can set both tier
+and destination.  Without a matching rule, thread inheritance can copy a
+parent's classification, known correspondents suggest ~reply~, receipt
+subjects suggest ~cursory~ with ~receipt~ and ~retain~, and list mail suggests
+~bulk~.  A missing destination falls back to the original folder.
+An optional local stage-two classifier can suggest a classification for
+otherwise unresolved mail.  The language-model stage needs an explicit
+backend passed to the single-message API and isn't enabled by normal review.
+
+The [[file:workflow-proposals.org][workflow proposals]] describe changes needed for a stronger guarantee:
+warn before accepting a staging destination, offer a staging-folder audit,
+apply saved rules after indexing through an explicit command, and separate
+remembering a sender from requesting real unsubscribes.  These proposals
+aren't commands available in the current package.
+
+Implementation: [[file:../mailx-classify.el][mailx-classify.el]],
+~mailx-classify-stage1~, ~mailx-classify-message~ and ~mailx-classify-batch~.
+The executable journeys in [[file:../test/test-mailx-journeys.el][test-mailx-journeys.el]] cover sorting part of a
+batch from both staging folders, reusing saved rules, keeping classified mail
+out of review, auditing tiered leftovers, suggestions and unsubscribe limits.
+
 * Review Buffer
 :PROPERTIES:
 :EXPORT_FILE_NAME: review.org
@@ -266,8 +506,10 @@ Open that file with ~M-x mailx-rules-find-file~ or review-menu ~r f~.
 Accepting or applying a message's classification does not create a rule;
 saving a rule does not accept the current proposal or apply it to messages.
 
-Review decisions belong to the current buffer.  Reclassification asks before
-discarding accept/skip decisions.  If you have just taught a rule and want to
+Review decisions belong to the current buffer.  Reclassification preserves
+manual tier, folder and tag edits for messages still in the batch and asks
+before resetting accept/skip decisions.  A failed refresh restores the
+previous review.  If you have just taught a rule and want to
 see its effect across the batch, press ~g~ before making the decisions you
 intend to keep, or finish planning the accepted entries first.
 
@@ -509,8 +751,16 @@ A prefix argument lets you choose from all advertised methods instead.
 
 From a headers buffer, ~mailx-bulk-stage-current-view~ turns every visible message
 into a plan.  ~mailx-bulk-mark-view-read~ stages a mark-read plan for the view.
-In the plan buffer you queue actions such as mark read, refile, tag, classify,
-unsubscribe, block sender and expire older, and approve them together.
+In the plan buffer you add operations to mark read, refile, tag, classify,
+remember an unsubscribed sender, block a sender or expire older mail, then
+execute the plan.  In the plan buffer, ~a~ adds an operation
+and ~c~, ~x~ or ~C-c C-c~ executes the plan.
+
+The operation named ~unsubscribe~ records a sender locally without contacting
+the list.  Normal batch review currently doesn't read this record file.  For
+an actual request, use ~mailx-unsubscribe~ in a mu4e message view, review and
+send its draft or complete its website.  See Sort Mail Once for the complete
+workflow and the limits of handling several subscriptions.
 
 Folder and tier prompts in these actions use the same completion as the review
 buffer.

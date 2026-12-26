@@ -2,8 +2,16 @@
 #+title: Bulk Triage
 From a headers buffer, ~mailx-bulk-stage-current-view~ turns every visible message
 into a plan.  ~mailx-bulk-mark-view-read~ stages a mark-read plan for the view.
-In the plan buffer you queue actions such as mark read, refile, tag, classify,
-unsubscribe, block sender and expire older, and approve them together.
+In the plan buffer you add operations to mark read, refile, tag, classify,
+remember an unsubscribed sender, block a sender or expire older mail, then
+execute the plan.  In the plan buffer, ~a~ adds an operation
+and ~c~, ~x~ or ~C-c C-c~ executes the plan.
+
+The operation named ~unsubscribe~ records a sender locally without contacting
+the list.  Normal batch review currently doesn't read this record file.  For
+an actual request, use ~mailx-unsubscribe~ in a mu4e message view, review and
+send its draft or complete its website.  See Sort Mail Once for the complete
+workflow and the limits of handling several subscriptions.
 
 Folder and tier prompts in these actions use the same completion as the review
 buffer.

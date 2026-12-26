@@ -5,12 +5,16 @@
 :CUSTOM_ID: task-guides
 :END:
 
+- [[file:sort-once.org][Sort mail once, empty staging folders and start unsubscribe requests]].
 - [[file:setup.org][Set up accounts and classification options]].
 - [[file:concepts.org][Understand attention tiers, tags, proposals and plans]].
 - [[file:classification.org][Classify mail and maintain routing rules]].
 - [[file:review.org][Review proposals, save rules and apply accepted changes]].
 - [[file:attention.org][Navigate attention tiers and use the mu4e menus]].
 - [[file:bulk.org][Stage and approve bulk triage]].
+
+The [[file:workflow-proposals.org][workflow proposals]] identify missing automatic routing and batch
+unsubscribe behavior separately from the available commands.
 
 * Complete Manual
 :PROPERTIES:
@@ -47,7 +51,7 @@ for your checkout:
                           (expand-file-name "dist/" root)))
 #+end_src
 
-These commands regenerate the six GitHub guides and create ~dist/mailx.texi~,
+These commands regenerate the seven GitHub guides and create ~dist/mailx.texi~,
 ~dist/mailx.info~ and ~dist/dir~.  Generated guides stay committed so GitHub can
 render them; Info and Texinfo build outputs are ignored by Git.
 Pass a non-nil second argument to ~org-docsgen-export-guides~ to check

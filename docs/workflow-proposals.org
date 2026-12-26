@@ -1,0 +1,99 @@
+#+title: Proposed Improvements to Sorting and Unsubscribe Workflows
+
+* Keep Staging Mail Visible Until It Has Moved
+
+Add an explicit staging-folder policy for users who want ~/inbox~ and ~/prof~
+to become empty.  Today the [[file:../mailx-classify.el][unclassified query]] excludes tiered messages and
+batch classification falls back to their current folder, while
+[[file:../mailx-review.el][review acceptance]] accepts any proposal with a tier and folder.  This permits
+a successful classification that hides an inbox message from further review
+without moving it.
+
+Proposed behavior: make staging folders configurable, show a notice before
+accepting a proposal whose destination is still a staging folder, and offer
+a separate staging audit that includes tiered mail.  Allow intentional
+exceptions.  Keep destination selection explicit until the user configures
+a fallback destination per tier, since assigning every reply to archive would
+be a change in mail policy.
+
+Acceptance tests should cover a heuristic proposal staying in staging, a
+configured destination outside staging, an intentionally retained message,
+and tiered leftovers in the audit after an otherwise successful plan.
+The current journey tests verify the existing failure mode and the supported
+refile workaround.
+
+* Apply Saved Rules Without Repeating Review Decisions
+
+Add an interactive command that previews and applies saved rules to staging
+mail, with an explicit query, sample limit and dry-run mode.  It should only
+act on matched rules with a tier and a usable destination, leaving unmatched
+or incomplete cases for review.  This can use existing
+[[file:../mailx-rules.el][rule matching]] and [[file:../mailx-bulk.el][classification plans]] rather than choosing new destinations.
+
+An optional after-index hook could invoke the same command after the user
+enables it.  The default should remain a preview because rules may be broad,
+shadowed or under construction.  The command needs protection against
+reentry while indexing or another plan is running, and it must preserve
+mail-root isolation and existing coordination with mu4e.
+
+Acceptance tests should cover a new matching message moving without another
+manual classification, unmatched mail staying in review, idempotent reruns,
+a changed rule leaving previously processed mail alone, and an interrupted
+batch resuming without applying completed targets twice.
+
+The alternative already available is [[file:sort-once.org][delivery-time export]].  It works for a
+configured delivery agent but doesn't add filtering to a sync-only setup.
+A new after-index workflow would serve that setup without requiring a change
+of delivery software.
+
+* Make Local Unsubscribe Records Useful and Name Them Accurately
+
+Rename the displayed label of the bulk ~unsubscribe~ operation to "Remember
+unsubscribed sender", while preserving its stored operation name for saved
+plans.  It currently [[file:../mailx-bulk.el][writes the sender cache]] without making a request, and
+[[file:../mailx-classify.el][batch classification]] doesn't load that cache.
+
+Add a validated cache reader and pass these addresses to the single-message
+classifier during normal batch review.  Keep the existing precedence, where
+an explicit saved rule wins before the remembered address, and document it.
+A local record should propose junk with the ~unsubscribed~ tag, leaving the
+destination to a routing rule or the user.
+
+Acceptance tests should record a sender through a saved plan, reload the
+cache, classify a later message through ordinary batch review, and verify the
+junk suggestion.  They should also cover malformed cache data, duplicate
+addresses, and a higher-priority explicit rule.  The current journey test
+checks only local persistence and the existing explicit ~:unsubscribed~ API.
+
+* Request Unsubscribes for Selected Lists
+
+Add a review or headers command, preferably on ~U~ so existing ~u~ bindings
+keep their meanings, that gathers selected messages, deduplicates by list
+identity and advertised endpoint, and opens one request per subscription.
+Start with reviewable email drafts and website links, using the current
+[[file:../mailx.el][mailx-unsubscribe]] behavior.  Report missing headers per list rather than
+aborting the entire selection.
+
+Keep request preparation, request sending and local suppression separate.
+Opening a draft doesn't establish that an unsubscribe succeeded.  Automatic
+RFC 8058 POST requests would need a separate implementation with endpoint
+validation, explicit execution, result reporting and tests.  That behavior
+is absent today.
+
+Acceptance tests should cover mixed email and web methods, two messages from
+one list, unrelated lists sharing a sender, missing headers, cancellation,
+and operation from a read-only review buffer.  Tests should stub outgoing
+requests and assert that preparation doesn't send mail or perform HTTP.
+
+* Validation and Scope
+
+These are proposals, not implemented commands.  This documentation change
+adds tests for the supported reviewed workflow and records the missing flows
+without changing live mail settings, installing delivery filters or sending
+requests.  The guide's executable query and Maildir journeys use temporary
+mailboxes and mu databases.  They exercise the direct-file plan path, while
+the existing mu4e bulk tests cover server-mediated operations.
+
+Before implementing the missing flows, settle the destination policy and
+whether unattended rule application is wanted after every index update or
+only through an explicit command.  Those choices determine when mail moves.
