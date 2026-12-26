@@ -359,5 +359,46 @@
                 (when mailx-global-mode (mailx-global-mode -1))))))
       (when was-enabled (mailx-global-mode 1)))))
 
+(ert-deftest mailx-edge/unsubscribe-decodes-mailto-into-message-compose ()
+  "The standard mailto handler decodes address, subject and body."
+  (with-temp-buffer
+    (message-mode)
+    (let ((url-mail-command 'compose-mail)
+          (url-request-data nil))
+      (cl-letf (((symbol-function 'mu4e-fetch-field)
+                 (lambda (&rest _) "<mailto:list%40example.org?subject=Please%20remove&body=Stop%20mail>"))
+                ((symbol-function 'compose-mail)
+                 (lambda (&rest _)
+                   (erase-buffer)
+                   (insert "To: \nSubject: \n" mail-header-separator "\n"))))
+        (mailx-unsubscribe 'message)
+        (should (string-match-p "list@example.org" (buffer-string)))
+        (should (string-match-p "Please remove" (buffer-string)))
+        (should (string-match-p "Stop mail" (buffer-string)))))))
+
+(ert-deftest mailx-edge/header-separator-roundtrip-with-global-mode ()
+  "Compose and draft header delimiters use dashes and can be removed."
+  (skip-unless (or (featurep 'mu4e-draft) (locate-library "mu4e-draft")))
+  (require 'mu4e-draft)
+  (load (locate-library "mu4e-draft") nil t)
+  (let ((was-on (bound-and-true-p mailx-global-mode)))
+    (unwind-protect
+        (progn
+          (mailx-global-mode 1)
+          (let ((expected "--------------------------"))
+            (should (equal (substring-no-properties mail-header-separator) expected))
+            (with-temp-buffer
+              (insert "Subject: Example\n\nBody\n")
+              (mu4e--delimit-headers)
+              (should (equal (substring-no-properties mu4e--header-separator) expected))
+              (should (string-match-p (concat "^" (regexp-quote expected) "$") (buffer-string)))
+              (mu4e--delimit-headers t)
+              (should (equal (buffer-string) "Subject: Example\n\nBody\n"))
+              (mu4e--delimit-headers)
+              (mail-sendmail-undelimit-header)
+              (should (equal (buffer-string) "Subject: Example\n\nBody\n")))))
+      (unless was-on
+        (mailx-global-mode -1)))))
+
 (provide 'test-mailx-edge)
 ;;; test-mailx-edge.el ends here

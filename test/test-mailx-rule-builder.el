@@ -128,5 +128,38 @@
     (should (mailx-eval-condition (mailx-rule-match rule)
                                  '(:from ((:email "other@example.org")))))))
 
+(ert-deftest mailx-rule-builder/generated-rules-persist-and-match-selected-field ()
+  "Generated rules persist and match the selected message field."
+  (let ((root (make-temp-file "mailx-builder-" t)))
+    (unwind-protect
+        (seq-do
+         (lambda (field)
+           (let ((message-directory root)
+                 (choices (list field "read"))
+                 (answers (list "example" "/archive/test" (substring field 1))))
+             (cl-letf (((symbol-function 'annotated-completing-read)
+                        (lambda (&rest _) (pop choices)))
+                       ((symbol-function 'read-string)
+                        (lambda (&rest _) (pop answers)))
+                       ((symbol-function 'mailx--field-display-value)
+                        (lambda (&rest _) "example"))
+                       ((symbol-function 'mailx-test-rule)
+                        (lambda (&rest _) '(:count 1 :subjects ("example"))))
+                       ((symbol-function 'yes-or-no-p) (lambda (_) t)))
+               (mailx-generate-refile-rule '(:list "example"))
+               (let* ((key (intern field))
+                      (rule (seq-find (lambda (item)
+                                        (eq (mailx-rule-id item)
+                                            (intern (substring field 1))))
+                                      (mailx-rules-load root t))))
+                 (should (equal (mailx-rule-match rule) (list key "example")))
+                 (should (equal (mailx-rule-folder rule) "/archive/test"))
+                 (should (mailx-eval-condition (mailx-rule-match rule)
+                                               (list key "example")))
+                 (should-not (mailx-eval-condition (mailx-rule-match rule)
+                                                   (list key "other")))))))
+         '(":list" ":maildir"))
+      (delete-directory root t))))
+
 (provide 'test-mailx-rule-builder)
 ;;; test-mailx-rule-builder.el ends here

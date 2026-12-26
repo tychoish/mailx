@@ -96,7 +96,9 @@ stored path alone: Maildir files can be renamed or replaced after staging."
                                                     (file-truename root))))
                         (mailx--mu-find root (mailx-bulk--msgid-query id)))))
           (when (= (length matches) 1)
-            (append (car matches) (list :root root :context (map-elt target :context)))))))))
+            (append (car matches)
+                    (list :root root :context (map-elt target :context)
+                          :require-server (map-elt target :require-server)))))))))
 
 (defun mailx-bulk--require-resolved (target)
   "Resolve TARGET like `mailx-bulk--resolve-target', or signal an error.
