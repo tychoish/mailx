@@ -118,9 +118,9 @@ first one that gives a tier.
 Stage one is deterministic and local.  In order:
 
 1. The first matching rule in the rules file.
-2. A sender explicitly supplied in the single-message API's ~:unsubscribed~
-   option becomes ~junk~.  Normal batch review doesn't load the local sender
-   record file yet.  See Sort Mail Once for the distinction.
+2. A remembered unsubscribed sender becomes ~junk~ with the ~unsubscribed~
+   tag.  Batch review loads ~tools/mailx-unsubscribed.eld~ per mail root.
+   Explicit rules still take precedence.
 3. The tier, folder and tags of the nearest parent message in the thread.  A
    parent you sent counts as ~reply~.
 4. A known correspondent becomes ~reply~.
@@ -415,8 +415,8 @@ The key depends on where you are:
 In a bulk plan, press ~a~ and choose the operation named ~unsubscribe~.
 Its ~[u]~ annotation isn't a direct plan-buffer key binding.  This operation
 only writes senders to
-~tools/mailx-unsubscribed.eld~.  It doesn't contact mailing lists, and normal
-batch classification currently doesn't read this file.  A caller can pass
+~tools/mailx-unsubscribed.eld~.  It doesn't contact mailing lists.  Normal batch classification loads this
+file and suggests junk for remembered senders.  A caller can pass
 ~:unsubscribed~ to ~mailx-classify-message~, which proposes junk for those
 senders unless an explicit rule wins first.  There is no existing batch
 command that requests real unsubscribes for several selected lists.
@@ -770,7 +770,7 @@ execute the plan.  In the plan buffer, ~a~ adds an operation
 and ~c~, ~x~ or ~C-c C-c~ executes the plan.
 
 The operation named ~unsubscribe~ records a sender locally without contacting
-the list.  Normal batch review currently doesn't read this record file.  For
+the list.  Batch review loads this record file and proposes junk for its senders.  For
 an actual request, use ~mailx-unsubscribe~ in a mu4e message view, review and
 send its draft or complete its website.  See Sort Mail Once for the complete
 workflow and the limits of handling several subscriptions.

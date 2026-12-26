@@ -8,7 +8,7 @@ execute the plan.  In the plan buffer, ~a~ adds an operation
 and ~c~, ~x~ or ~C-c C-c~ executes the plan.
 
 The operation named ~unsubscribe~ records a sender locally without contacting
-the list.  Normal batch review currently doesn't read this record file.  For
+the list.  Batch review loads this record file and proposes junk for its senders.  For
 an actual request, use ~mailx-unsubscribe~ in a mu4e message view, review and
 send its draft or complete its website.  See Sort Mail Once for the complete
 workflow and the limits of handling several subscriptions.

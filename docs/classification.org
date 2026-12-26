@@ -7,9 +7,9 @@ first one that gives a tier.
 Stage one is deterministic and local.  In order:
 
 1. The first matching rule in the rules file.
-2. A sender explicitly supplied in the single-message API's ~:unsubscribed~
-   option becomes ~junk~.  Normal batch review doesn't load the local sender
-   record file yet.  See Sort Mail Once for the distinction.
+2. A remembered unsubscribed sender becomes ~junk~ with the ~unsubscribed~
+   tag.  Batch review loads ~tools/mailx-unsubscribed.eld~ per mail root.
+   Explicit rules still take precedence.
 3. The tier, folder and tags of the nearest parent message in the thread.  A
    parent you sent counts as ~reply~.
 4. A known correspondent becomes ~reply~.

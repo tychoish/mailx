@@ -38,11 +38,6 @@
   :type 'string
   :group 'mailx-bulk)
 
-(defcustom mailx-unsubscribed-filename "tools/mailx-unsubscribed.eld"
-  "Path relative to mail root for unsubscribed senders cache."
-  :type 'string
-  :group 'mailx-bulk)
-
 (defcustom mailx-bulk-mu4e-timeout 5
   "Seconds to wait for the mu4e server to apply a change to its database."
   :type 'number
@@ -317,21 +312,25 @@ asserted; the reviewer is expected to have stopped other writers."
       (mailx-stamp-and-move path root folder tier tags 'exclusive-access))))
 
 (defun mailx-bulk--unsubscribe-apply ()
-  "Record unsubscribed sender from current target."
-  (when-let* ((target (and (boundp 'hitl-plan-current-target) hitl-plan-current-target))
-              (root (map-elt target :root))
-              (resolved (mailx-bulk--require-resolved target))
-              (sender (car (mailx--sender-addresses (map-elt resolved :from))))
-              (file (expand-file-name mailx-unsubscribed-filename root)))
-    (make-directory (file-name-directory file) t)
-    (let ((existing (when (file-exists-p file)
-                      (with-temp-buffer
-                        (insert-file-contents file)
-                        (condition-case nil (read (current-buffer)) (error nil))))))
-      (unless (member sender existing)
-        (with-temp-file file
-          (prin1 (sort (cons sender existing) #'string-lessp) (current-buffer))
-          (insert "\n"))))))
+  "Remember the current target's sender without contacting the provider."
+  (let* ((target hitl-plan-current-target)
+         (root (map-elt target :root))
+         (resolved (mailx-bulk--require-resolved target))
+         (sender (car (mailx--sender-addresses (map-elt resolved :from))))
+         (file (expand-file-name mailx-unsubscribed-filename root))
+         (existing (mailx-load-unsubscribed root)))
+    (unless sender (user-error "Message has no usable sender address"))
+    (unless (member sender existing)
+      (make-directory (file-name-directory file) t)
+      (let ((temp (make-temp-file (concat file "."))))
+        (unwind-protect
+            (progn
+              (with-temp-file temp
+                (let ((print-length nil) (print-level nil))
+                  (prin1 (sort (cons sender existing) #'string-lessp) (current-buffer))
+                  (insert "\n")))
+              (rename-file temp file t))
+          (when (file-exists-p temp) (delete-file temp)))))))
 
 (defun mailx-bulk--block-sender-apply ()
   "Create an exact-address junk rule (once) and trash the current target."
@@ -423,7 +422,7 @@ asserted; the reviewer is expected to have stopped other writers."
     :describe (lambda (tier tags folder)
                 (format "Classify %s [%s] -> %s" tier (string-join tags ", ") folder)))
   (hitl-plan-register-op 'mailx 'unsubscribe
-    :key ?u :label "Unsubscribe" :queueable t
+    :key ?u :label "Remember unsubscribed sender" :queueable t
     :apply #'mailx-bulk--unsubscribe-apply
     :describe (lambda () "Record unsubscribed sender"))
   (hitl-plan-register-op 'mailx 'block-sender

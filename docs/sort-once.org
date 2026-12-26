@@ -202,8 +202,8 @@ The key depends on where you are:
 In a bulk plan, press ~a~ and choose the operation named ~unsubscribe~.
 Its ~[u]~ annotation isn't a direct plan-buffer key binding.  This operation
 only writes senders to
-~tools/mailx-unsubscribed.eld~.  It doesn't contact mailing lists, and normal
-batch classification currently doesn't read this file.  A caller can pass
+~tools/mailx-unsubscribed.eld~.  It doesn't contact mailing lists.  Normal batch classification loads this
+file and suggests junk for remembered senders.  A caller can pass
 ~:unsubscribed~ to ~mailx-classify-message~, which proposes junk for those
 senders unless an explicit rule wins first.  There is no existing batch
 command that requests real unsubscribes for several selected lists.

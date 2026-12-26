@@ -76,6 +76,33 @@ With UNCLASSIFIED, exclude all existing attention tiers."
                            mailx-attention-tiers " OR "))
       query)))
 
+(defcustom mailx-unsubscribed-filename "tools/mailx-unsubscribed.eld"
+  "Path relative to mail root for remembered unsubscribed sender addresses."
+  :type 'string
+  :group 'mailx-classify)
+
+(defun mailx-load-unsubscribed (root)
+  "Read and validate remembered unsubscribed senders under ROOT.
+Normalize case and remove duplicates.  Malformed data signals `user-error'."
+  (let ((file (expand-file-name mailx-unsubscribed-filename root)))
+    (when (file-exists-p file)
+      (condition-case err
+          (with-temp-buffer
+            (insert-file-contents file)
+            (let ((addresses (read (current-buffer))))
+              (skip-chars-forward " \t\r\n")
+              (unless (and (eobp) (proper-list-p addresses)
+                           (seq-every-p
+                            (lambda (address)
+                              (and (stringp address)
+                                   (string-match-p
+                                    "\\`[^[:space:]<>]+@[^[:space:]<>]+\\'" address)))
+                            addresses))
+                (error "Expected a list of email addresses"))
+              (sort (delete-dups (seq-map #'downcase addresses)) #'string-lessp)))
+        (error (user-error "Invalid unsubscribe cache %s: %s" file
+                           (error-message-string err)))))))
+
 (defcustom mailx-correspondents-filename "tools/mailx-correspondents.eld"
   "Path relative to mail root for correspondent address cache."
   :type 'string
@@ -700,6 +727,7 @@ The correspondent cache is refreshed from :sent-query, else `mailx-sent-query'."
          (messages (let ((mailx--mu-find-newest-first newest-first))
                      (mailx--mu-find root query limit)))
          (known (mailx-load-correspondents root))
+         (unsubscribed (mailx-load-unsubscribed root))
          (total (length messages))
          (processed 0)
          (classified 0)
@@ -718,7 +746,8 @@ The correspondent cache is refreshed from :sent-query, else `mailx-sent-query'."
           msg rules
           (lambda (classification)
             (setq res (and (map-elt classification :tier) classification)))
-          (list :root root :sent-query sent-query :correspondents known))
+          (list :root root :sent-query sent-query :correspondents known
+                :unsubscribed unsubscribed))
          (unless res (push msg unresolved))
          (when res
            (setq classified (1+ classified))

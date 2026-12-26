@@ -52,6 +52,10 @@ of delivery software.
 
 * Make Local Unsubscribe Records Useful and Name Them Accurately
 
+Implemented: the operation label now says Remember unsubscribed sender,
+and batch classification reads the validated, per-root sender cache.
+Writes are atomic and preserve malformed files for repair.
+
 Rename the displayed label of the bulk ~unsubscribe~ operation to "Remember
 unsubscribed sender", while preserving its stored operation name for saved
 plans.  It currently [[file:../mailx-bulk.el][writes the sender cache]] without making a request, and
