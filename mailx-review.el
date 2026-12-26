@@ -190,7 +190,35 @@ the proposal came from."
   "run `mu4e-update-index' and press g to reload"
   "What to do when the mu index lists files that no longer exist.")
 
+(defun mailx-review--preserve-edits (entry)
+  "Carry manual edits from the previous proposal for ENTRY."
+  (when-let* ((old (seq-find
+                   (lambda (candidate)
+                     (equal (mailx-review--entry-id candidate)
+                            (mailx-review--entry-id entry)))
+                   mailx-review--entries)))
+    (seq-do (lambda (prop)
+              (map-put! entry prop (map-elt old prop)))
+            (map-elt old :edited-properties))
+    (map-put! entry :edited-properties (map-elt old :edited-properties)))
+  entry)
+
 (defun mailx-review--load ()
+  "Refresh proposals atomically, preserving manual edits on surviving entries."
+  (let ((entries mailx-review--entries)
+        (notices mailx-review--notices)
+        (rows tabulated-list-entries)
+        (mode-line mode-line-process))
+    (condition-case err
+        (atomic-change-group (mailx-review--load-content))
+      ((error quit)
+       (setq mailx-review--entries entries)
+       (setq mailx-review--notices notices)
+       (setq tabulated-list-entries rows)
+       (setq mode-line-process mode-line)
+       (signal (car err) (cdr err))))))
+
+(defun mailx-review--load-content ()
   "Classify unclassified mail without changing it and fill the buffer.
 Messages whose file is gone (the mu index is stale) are dropped and counted."
   (let* ((result (mailx-classify-batch
@@ -203,11 +231,12 @@ Messages whose file is gone (the mu index is stale) are dropped and counted."
                  (or (file-exists-p (map-elt message :path))
                      (progn (setq stale (1+ stale)) nil)))))
     (setq mailx-review--entries
-          (append (seq-map #'mailx-review--result-entry
+          (seq-map #'mailx-review--preserve-edits
+                  (append (seq-map #'mailx-review--result-entry
                            (seq-filter (lambda (res) (funcall live (map-elt res :message)))
                                        (map-elt result :results)))
                   (seq-map #'mailx-review--unresolved-entry
-                           (seq-filter live (map-elt result :unresolved)))))
+                           (seq-filter live (map-elt result :unresolved))))))
     (mailx-review--render)
     (let ((correspondents (map-elt result :correspondents)))
       (setq mailx-review--notices
@@ -244,7 +273,7 @@ Messages whose file is gone (the mu index is stale) are dropped and counted."
   "Reclassify, asking first when that would discard review decisions."
   (when (and (seq-some (lambda (entry) (not (eq (map-elt entry :status) 'pending)))
                        mailx-review--entries)
-             (not (yes-or-no-p "Discard accept/skip decisions and reclassify? ")))
+             (not (yes-or-no-p "Reset accept/skip decisions and reclassify (keeping manual edits)? ")))
     (user-error "Reclassification cancelled"))
   (mailx-review--load))
 
@@ -269,6 +298,8 @@ pending so every accepted entry matches what was reviewed."
     (_ (error "Cannot edit %S" prop)))
   (seq-do (lambda (entry)
             (map-put! entry prop value)
+            (map-put! entry :edited-properties
+                      (cons prop (remq prop (map-elt entry :edited-properties))))
             (when (eq (map-elt entry :status) 'accepted)
               (map-put! entry :status 'pending)))
           entries)

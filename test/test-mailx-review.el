@@ -453,6 +453,36 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
         (should (eq scope 'address)))
       (should (string-match-p "g to reclassify" (car messages))))))
 
+(ert-deftest mailx-review-refresh-preserves-manual-edits ()
+  (test-mailx-review--with-buffer
+    (mailx-review-edit (list (car mailx-review--entries)) :tier 'junk)
+    (mailx-review-edit (list (car mailx-review--entries)) :folder "/custom")
+    (mailx-review-edit (list (car mailx-review--entries)) :tags '("manual"))
+    (mailx-review--revert)
+    (should (eq (map-elt (car mailx-review--entries) :tier) 'junk))
+    (should (equal (map-elt (car mailx-review--entries) :folder) "/custom"))
+    (should (equal (map-elt (car mailx-review--entries) :tags) '("manual")))))
+
+(ert-deftest mailx-review-refresh-failure-preserves-decisions ()
+  (test-mailx-review--with-buffer
+    (mailx-review-mark (list (car mailx-review--entries)) 'accepted)
+    (let ((entries mailx-review--entries)
+          (text (buffer-string))
+          (rows tabulated-list-entries))
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) t))
+                ((symbol-function 'mailx-review--render)
+                 (lambda ()
+                   (let ((inhibit-read-only t))
+                     (erase-buffer)
+                     (insert "partial refresh"))
+                   (setq tabulated-list-entries nil)
+                   (signal 'buffer-read-only (list (current-buffer))))))
+        (should-error (mailx-review--revert) :type 'buffer-read-only))
+      (should (equal text (buffer-string)))
+      (should (eq rows tabulated-list-entries))
+      (should (eq entries mailx-review--entries))
+      (should (eq (map-elt (car mailx-review--entries) :status) 'accepted)))))
+
 (ert-deftest mailx-review-revert-confirms-before-discarding-decisions ()
   (test-mailx-review--with-buffer
     (mailx-review-mark (list (car mailx-review--entries)) 'accepted)
