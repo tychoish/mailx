@@ -5,7 +5,7 @@
 (require 'ert)
 (require 'cl-lib)
 (add-to-list 'load-path (file-name-directory (or load-file-name buffer-file-name)))
-(require 'test-mailx-journeys)
+(require 'mailx-journey-support)
 
 (autoload 'mailx-filter-staging "mailx-filter")
 (autoload 'mailx-auto-filter-mode "mailx-filter")
