@@ -26,6 +26,7 @@
 (autoload 'mu4e-compose-context-switch "mu4e-compose" nil t)
 
 (autoload 'mailx-unsubscribe-selected "mailx-unsubscribe" nil t)
+(autoload 'mailx-filter-staging "mailx-filter" nil t)
 (autoload 'mailx-select-account "mailx" nil t)
 (autoload 'mailx-jump-staging "mailx-views" nil t)
 (autoload 'mailx-jump-to-tier "mailx-views" nil t)
@@ -63,6 +64,7 @@ mailx owns the whole mail prefix."
   "a" #'mailx-select-account
   "o" #'mailx-jump-staging
   "v" #'mailx-jump-to-tier
+  "f" #'mailx-filter-staging
   "s" #'mailx-bulk-stage-current-view
   "r" #'mailx-generate-refile-rule
   "h" #'mailx-headers-menu

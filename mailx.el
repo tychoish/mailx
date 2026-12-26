@@ -775,6 +775,7 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
     ("a" "Switch account..." mailx-select-account)]]
   [["Classify & Rules"
     ("r" "Review classifications" mailx-review-from-mu4e)
+    ("p" "Apply saved rules" mailx-filter-staging)
     ("g" "Generate refile rule..." mailx-generate-refile-rule)
     ("d" "Discover rules..." mailx-discover-rules)
     ("e" "Explain matching rules" mailx-explain-rules)
@@ -820,6 +821,7 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
     ("d" "Discover rules..." mailx-discover-rules)
     ("e" "Explain matching rules" mailx-explain-rules)
     ("r" "Review classifications" mailx-review-from-mu4e)
+    ("p" "Apply saved rules" mailx-filter-staging)
     ("f" "Open rules file" mailx-rules-find-file)
     ("l" "Browse saved rules" mailx-rules-list)]
    ["Views & Help"
