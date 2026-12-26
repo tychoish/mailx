@@ -444,39 +444,53 @@ LIMIT, when non-nil, caps results.  Calls CALLBACK with (ERR OUTPUT)."
               (push (or (map-elt msg :subject) "") subjects)))))
       (list :count count :subjects (nreverse subjects)))))
 
+(defconst mailx--unindexed-preview-conditions
+  '(:delivered-to :has-unsubscribe)
+  "Rule condition operators requiring raw headers omitted by mu sexp output.")
+
+(defun mailx--validate-preview-rule (rule)
+  "Validate RULE for local mu preview, rejecting unindexed header operators."
+  (mailx--validate-rule rule)
+  (when (seq-some (lambda (op)
+                    (memq op (flatten-tree (mailx-rule-match rule))))
+                  mailx--unindexed-preview-conditions)
+    (error "Cannot preview conditions requiring unindexed headers"))
+  rule)
+
+(defun mailx--mu-find-parse-async (root query limit parser callback)
+  "Run async `mu find' for QUERY under ROOT, parse output, and call CALLBACK.
+LIMIT caps results.  PARSER runs inside `condition-case'; CALLBACK is
+invoked with (ERR RESULT) outside the parse error handler so consumer
+exceptions propagate unchanged."
+  (mailx--mu-find-output-async
+   root query limit
+   (lambda (err output)
+     (let (result)
+       (unless err
+         (condition-case parse-err
+             (setq result (funcall parser output))
+           (error (setq err (error-message-string parse-err)))))
+       (funcall callback err result)))))
+
 (defun mailx-test-rule (root rule)
   "Count matches for RULE in ROOT's mu database using local evaluation.
 Return a plist with :count and :subjects.  Some raw headers are not
 included in mu's sexp output; refuse conditions requiring them."
-  (mailx--validate-rule rule)
-  (let ((condition (mailx-rule-match rule)))
-    (when (seq-some (lambda (op) (memq op (flatten-tree condition)))
-                    '(:delivered-to :has-unsubscribe))
-      (error "Cannot preview conditions requiring unindexed headers")))
+  (mailx--validate-preview-rule rule)
   (mailx--count-rule-matches (mailx--mu-find-output root "") rule))
 
 (defun mailx-test-rule-async (root rule callback)
   "Count matches for RULE in ROOT asynchronously; call CALLBACK (ERR RES)."
   (let ((validation-error
          (condition-case err
-             (progn
-               (mailx--validate-rule rule)
-               (when (seq-some (lambda (op)
-                                 (memq op (flatten-tree (mailx-rule-match rule))))
-                               '(:delivered-to :has-unsubscribe))
-                 (error "Cannot preview conditions requiring unindexed headers"))
-               nil)
+             (progn (mailx--validate-preview-rule rule) nil)
            (error (error-message-string err)))))
     (if validation-error
         (funcall callback validation-error nil)
-      (mailx--mu-find-output-async
+      (mailx--mu-find-parse-async
        root "" nil
-       (lambda (err output)
-         (let ((result (unless err
-                         (condition-case parse-err
-                             (mailx--count-rule-matches output rule)
-                           (error (setq err (error-message-string parse-err)) nil)))))
-           (funcall callback err result)))))))
+       (lambda (output) (mailx--count-rule-matches output rule))
+       callback))))
 
 (defun mailx-condition-to-mu-query (condition)
   "Compile CONDITION to a mu query string, rejecting unsupported translations."

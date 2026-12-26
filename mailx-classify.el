@@ -94,14 +94,7 @@ LIMIT, when non-nil, caps the number of results."
 (defun mailx--mu-find-async (root query limit callback)
   "Find mu messages matching QUERY in ROOT asynchronously.
 LIMIT, when non-nil, caps results.  Calls CALLBACK with (ERR MESSAGES)."
-  (mailx--mu-find-output-async
-   root query limit
-   (lambda (err output)
-     (let ((messages (unless err
-                       (condition-case parse-err
-                           (mailx--parse-mu-messages output)
-                         (error (setq err (error-message-string parse-err)) nil)))))
-       (funcall callback err messages)))))
+  (mailx--mu-find-parse-async root query limit #'mailx--parse-mu-messages callback))
 
 ;;;###autoload
 (defun mailx-refresh-correspondents (root sent-query)

@@ -198,5 +198,57 @@
               (should (mailx-eval-condition (mailx-rule-match r2) '(:subject "spam"))))))
       (delete-directory tmp-dir t))))
 
+(ert-deftest mailx-rules-characterize-sync-async-preview-parity ()
+  "Sync and async rule previews enforce identical validation and parsing."
+  (let ((invalid-rules
+         (list (make-mailx-rule :id 'del :match '(:delivered-to "a@b"))
+               (make-mailx-rule :id 'unsub :match '(:has-unsubscribe))
+               (make-mailx-rule :id 'bad :match '(:unknown "x"))))
+        (good-rule (make-mailx-rule :id 'ok :match '(:subject "match")))
+        (run-async (lambda (rule)
+                     (let (out)
+                       (mailx-test-rule-async
+                        "/tmp" rule (lambda (err res) (setq out (list err res))))
+                       out))))
+    (seq-do (lambda (rule)
+              (let ((sync-err (condition-case err
+                                  (progn (mailx-test-rule "/tmp" rule) nil)
+                                (error (error-message-string err))))
+                    (async-res (cl-letf (((symbol-function 'mailx--mu-find-output-async)
+                                          (lambda (&rest _) (error "unexpected mu spawn"))))
+                                 (funcall run-async rule))))
+                (should (stringp sync-err))
+                (should (equal (car async-res) sync-err))
+                (should-not (cadr async-res))))
+            invalid-rules)
+    ;; Matching counts/subjects parity.
+    (cl-letf (((symbol-function 'mailx--mu-find-output)
+               (lambda (&rest _) "(:subject \"a match\")\n(:subject \"nope\")\n"))
+              ((symbol-function 'mailx--mu-find-output-async)
+               (lambda (_root _query _limit cb)
+                 (funcall cb nil "(:subject \"a match\")\n(:subject \"nope\")\n"))))
+      (should (equal (funcall run-async good-rule)
+                     (list nil (mailx-test-rule "/tmp" good-rule)))))
+    ;; Corrupt sexp becomes error, never empty match.
+    (cl-letf (((symbol-function 'mailx--mu-find-output-async)
+               (lambda (_root _query _limit cb) (funcall cb nil "(:subject \"unterminated"))))
+      (let ((res (funcall run-async good-rule)))
+        (should (stringp (car res)))
+        (should-not (cadr res))))
+    ;; Consumer callback error propagates once and is not recast as parse error.
+    (let ((calls 0))
+      (cl-letf (((symbol-function 'mailx--mu-find-output-async)
+                 (lambda (_root _query _limit cb)
+                   (funcall cb nil "(:subject \"a match\")\n"))))
+        (should-error
+         (mailx-test-rule-async
+          "/tmp" good-rule
+          (lambda (err res)
+            (setq calls (1+ calls))
+            (should-not err)
+            (should (= 1 (plist-get res :count)))
+            (error "consumer boom"))))
+        (should (= 1 calls))))))
+
 (provide 'test-mailx-rules)
 ;;; test-mailx-rules.el ends here

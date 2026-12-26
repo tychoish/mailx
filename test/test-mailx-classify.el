@@ -532,5 +532,28 @@
                   (mailx-classify-propose-rule '(:to ((:email "team@example.org"))) nil))
                  '(:to "\\`team@example\\.org\\'"))))
 
+(ert-deftest mailx-classify-characterize-mu-find-async-consumer-error ()
+  "Async mu find parses errors cleanly and never swallows callback errors."
+  (let (res)
+    (cl-letf (((symbol-function 'mailx--mu-find-output-async)
+               (lambda (_root _query _limit cb) (funcall cb nil "(bad)"))))
+      (mailx--mu-find-async "/tmp" "" nil
+                            (lambda (err msgs) (setq res (list err msgs)))))
+    (should (stringp (car res)))
+    (should-not (cadr res)))
+  (let ((calls 0))
+    (cl-letf (((symbol-function 'mailx--mu-find-output-async)
+               (lambda (_root _query _limit cb)
+                 (funcall cb nil "(:subject \"ok\")\n"))))
+      (should-error
+       (mailx--mu-find-async
+        "/tmp" "" nil
+        (lambda (err msgs)
+          (setq calls (1+ calls))
+          (should-not err)
+          (should (= 1 (length msgs)))
+          (error "consumer boom"))))
+      (should (= 1 calls)))))
+
 (provide 'test-mailx-classify)
 ;;; test-mailx-classify.el ends here
