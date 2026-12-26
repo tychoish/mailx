@@ -624,6 +624,7 @@ SCOPE: address, domain, list or to."
     ("r f" "Open rules file" mailx-rules-find-file)
     ("r v" "Browse saved rules" mailx-rules-list)]
    ["View & Options"
+    ("z" "Unsubscribe selected lists" mailx-unsubscribe-selected)
     ("v" "View raw message" mailx-review-view)
     ("w t" mailx-views-toggle-tier-display
      :transient t
@@ -658,6 +659,7 @@ SCOPE: address, domain, list or to."
   "a" #'mailx-review-accept
   "s" #'mailx-review-skip
   "u" #'mailx-review-unmark
+  "U" #'mailx-unsubscribe-selected
   "d" #'mailx-review-set-outcome
   "*" #'mailx-review-accept-all
   "t" #'mailx-review-set-tier

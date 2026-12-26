@@ -25,6 +25,7 @@
 (autoload 'mu4e-mark-resolve-deferred-marks "mu4e-mark" nil t)
 (autoload 'mu4e-compose-context-switch "mu4e-compose" nil t)
 
+(autoload 'mailx-unsubscribe-selected "mailx-unsubscribe" nil t)
 (autoload 'mailx-select-account "mailx" nil t)
 (autoload 'mailx-jump-staging "mailx-views" nil t)
 (autoload 'mailx-jump-to-tier "mailx-views" nil t)
@@ -87,6 +88,7 @@ mailx owns the whole mail prefix."
 
 (defvar-keymap mailx-headers-mode-map
   :doc "Bindings active in mu4e headers buffers."
+  "U" #'mailx-unsubscribe-selected
   "C-r" #'mailx-compose-reply
   "C-c b" #'mailx-bulk-stage-current-view
   "c" #'mailx-capture-task

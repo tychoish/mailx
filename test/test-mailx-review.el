@@ -602,7 +602,9 @@ Return (NOTICES MODE-LINE MESSAGES) for the loaded buffer."
 (ert-deftest mailx-review-keymap-follows-keybinding-conventions ()
   (map-keymap-internal (lambda (event _binding)
                 (when (characterp event)
-                  (should-not (<= ?A event ?Z))
+                  ;; U intentionally prepares real unsubscribe requests.
+                  (unless (= event ?U)
+                    (should-not (<= ?A event ?Z)))
                   (should (zerop (logand event (lognot #x3fffff))))))
               mailx-review-mode-map))
 

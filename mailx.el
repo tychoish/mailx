@@ -25,6 +25,7 @@
 (require 'mailx-rules)
 (require 'mailx-views)
 (require 'mailx-keys)
+(require 'mailx-unsubscribe)
 
 (autoload 'make-mu4e-context "mu4e-context")
 (autoload 'mu4e-context-switch "mu4e-context" nil t)
@@ -629,31 +630,11 @@ address, subject, and body for review and sending.  When no email option is
 available, use a website.  With CHOOSE-METHOD (interactively, a prefix
 argument), choose from all advertised methods instead."
   (interactive (list (mu4e-message-at-point) current-prefix-arg))
-  (let* ((header (or (mu4e-fetch-field msg "List-Unsubscribe")
-                     (user-error "No List-Unsubscribe header found")))
-         (uris (let (result)
-                 (with-temp-buffer
-                   (insert header)
-                   (goto-char (point-min))
-                   (while (re-search-forward "<\\([^>]+\\)>" nil t)
-                     (push (match-string 1) result)))
-                 (nreverse result))))
-    (unless uris
-      (user-error "No unsubscribe URIs in List-Unsubscribe header"))
-    (unless choose-method
-      (when-let* ((email-uris (seq-filter (lambda (uri) (string-prefix-p "mailto:" uri)) uris)))
-        (setq uris email-uris)))
-    (let ((uri (if (cdr uris)
-                   (completing-read "Unsubscribe via: " uris nil t)
-                 (car uris))))
-      (cond
-       ((string-prefix-p "mailto:" uri)
-        (require 'url-mailto)
-        (url-mailto (url-generic-parse-url uri)))
-       ((string-match-p "\\`https?://" uri)
-        (browse-url uri))
-       (t
-        (user-error "Unrecognized URI scheme in List-Unsubscribe: %s" uri))))))
+  (mailx--unsubscribe-open-uri
+   (mailx--unsubscribe-select-uri
+    (or (mu4e-fetch-field msg "List-Unsubscribe")
+        (user-error "No List-Unsubscribe header found"))
+    choose-method)))
 
 ;; display-buffer: mu4e buffers prefer the frame they were first shown on
 (defun mailx--buffer-p (buf _action)
@@ -800,6 +781,7 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
     ("f" "Open rules file" mailx-rules-find-file)
     ("l" "Browse saved rules" mailx-rules-list)]
    ["Bulk & Org"
+    ("z" "Unsubscribe selected lists" mailx-unsubscribe-selected)
     ("b" "Stage view as plan" mailx-bulk-stage-current-view)
     ("m" "Stage mark-read plan" mailx-bulk-mark-view-read)
     ("c" "Capture Org task" mailx-capture-task)]
@@ -831,6 +813,7 @@ MAILDIR is the account's mail root and COMMAND fetches its mail."
    ["Message"
     ("m r" "Reply (ask reply-all)" mailx-compose-reply)
     ("u" "Unsubscribe" mailx-unsubscribe)
+    ("z" "Unsubscribe selection" mailx-unsubscribe-selected)
     ("c" "Capture Org task" mailx-capture-task)]]
   [["Rules & Review"
     ("g" "Generate refile rule..." mailx-generate-refile-rule)

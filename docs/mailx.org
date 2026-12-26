@@ -219,10 +219,9 @@ also needs a destination outside those folders.  A tier alone doesn't move
 mail out of staging.  Built-in suggestions often keep the original folder,
 so check the Folder column before accepting them.
 
-The current package supports reviewed sorting and reusable rules.  It does
-not run saved rules automatically after a fetch, and its bulk operation
-called unsubscribe records a sender locally without sending a request.
-The sections below distinguish those behaviors.
+The current package supports reviewed sorting and reusable rules.  Its bulk operation called unsubscribe remembers a sender locally, while
+~mailx-unsubscribe-selected~ prepares real requests.  The sections below
+distinguish these behaviors.
 
 ** Select the Mail You Want to Sort
 
@@ -412,18 +411,26 @@ The key depends on where you are:
 | mu4e headers buffer with mailx bindings | Mark unread |
 | mailx review buffer | Reset proposal to pending |
 
+Use uppercase ~U~ for request preparation in review and headers.  Existing
+lowercase ~u~ bindings keep their meanings.
+
 In a bulk plan, press ~a~ and choose the operation named ~unsubscribe~.
 Its ~[u]~ annotation isn't a direct plan-buffer key binding.  This operation
 only writes senders to
 ~tools/mailx-unsubscribed.eld~.  It doesn't contact mailing lists.  Normal batch classification loads this
 file and suggests junk for remembered senders.  A caller can pass
 ~:unsubscribed~ to ~mailx-classify-message~, which proposes junk for those
-senders unless an explicit rule wins first.  There is no existing batch
-command that requests real unsubscribes for several selected lists.
+senders unless an explicit rule wins first.  For several subscriptions, select a region in the mailx review or mu4e
+headers buffer and press ~U~, or choose ~z~ in its mailx menu.  Without a
+region it uses the row at point.  ~mailx-unsubscribe-selected~ deduplicates
+by list identity and selected endpoint, collects method choices before
+opening anything, and opens one draft or website per subscription.  A prefix
+argument offers all advertised methods.  Cancelling during method selection
+opens nothing.  Cancelling while opening stops further requests and leaves
+any drafts already opened available for review.  Missing headers and failures
+are reported per message without aborting the other requests.
 
-To handle several subscriptions today, open one representative message per
-list in mu4e and repeat the message-menu command, completing each draft or
-website.  Use review rules to route the current backlog separately.  The
+Review and send each prepared draft or complete the websites yourself.  Use review rules to route the current backlog separately.  The
 ~block-sender~ plan operation creates an exact-address junk rule and trashes
 the target, which is useful for local filtering but also doesn't unsubscribe.
 

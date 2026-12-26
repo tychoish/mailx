@@ -75,6 +75,10 @@ checks only local persistence and the existing explicit ~:unsubscribed~ API.
 
 * Request Unsubscribes for Selected Lists
 
+Implemented: ~mailx-unsubscribe-selected~ on ~U~ in review and headers,
+and menu ~z~, prepares deduplicated drafts and website requests.  It reports
+per-message errors and cancels selection before opening requests.
+
 Add a review or headers command, preferably on ~U~ so existing ~u~ bindings
 keep their meanings, that gathers selected messages, deduplicates by list
 identity and advertised endpoint, and opens one request per subscription.
